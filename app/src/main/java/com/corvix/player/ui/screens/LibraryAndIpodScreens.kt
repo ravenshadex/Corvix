@@ -341,7 +341,54 @@ fun LibraryScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
-                        Text("Library", style = font.style(26f, FontWeight.Bold, palette.textPrimary))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            when {
+                                palette.isAppleMusic -> {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(palette.accent.copy(alpha = 0.16f))
+                                            .border(0.8.dp, palette.accent.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                                    ) {
+                                        Text("MUSIC", style = font.style(10f, FontWeight.Bold, palette.accent))
+                                    }
+                                }
+                                palette.isVlc -> {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(palette.accent)
+                                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                                    ) {
+                                        Text("VLC", style = font.style(10f, FontWeight.ExtraBold, Color(0xFF121212)))
+                                    }
+                                }
+                                palette.isSonyEricsson -> {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(
+                                                Brush.verticalGradient(listOf(Color(0xFFFF8C00), Color(0xFFFF5500)))
+                                            )
+                                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                                    ) {
+                                        Text("W.", style = font.style(10.5f, FontWeight.ExtraBold, Color.White))
+                                    }
+                                }
+                            }
+                            Text(
+                                text = when {
+                                    palette.isSonyEricsson -> "Walkman"
+                                    palette.isVlc -> "Audio Library"
+                                    else -> "Library"
+                                },
+                                style = font.style(26f, FontWeight.Bold, palette.textPrimary)
+                            )
+                        }
                         Text("${state.indexedTrackCount} tracks · On device", style = font.style(12.5f, FontWeight.Normal, palette.textMuted))
                     }
                     GlassPill(
@@ -1158,11 +1205,18 @@ private fun BoxlessTrackRow(
     }
     val subColor = if (palette.isIpod && useActiveBg) Color.White.copy(alpha = 0.88f) else palette.textMuted
 
-    val rowModifier = if (!palette.isIpod && !palette.isWinamp) {
+    val rowCorner = when {
+        palette.isSonyEricsson -> 8.dp
+        palette.isVlc -> 10.dp
+        palette.isAppleMusic -> 12.dp
+        else -> 18.dp
+    }
+    val rowShape = RoundedCornerShape(rowCorner)
+    val rowModifier = if (palette.isLiquidShell) {
         modifier
             .fillMaxWidth()
             .liquidGlassSurface(
-                shape = RoundedCornerShape(18.dp),
+                shape = rowShape,
                 isDark = palette.isDark,
                 isAmoled = palette.isAmoled,
                 strong = isActive,
@@ -1173,7 +1227,7 @@ private fun BoxlessTrackRow(
                 accentSecondary = palette.accentSecondary
             )
             .then(
-                if (isActive) Modifier.background(palette.rowActiveBrush, RoundedCornerShape(18.dp))
+                if (isActive) Modifier.background(palette.rowActiveBrush, rowShape)
                 else Modifier
             )
             .combinedClickable(
@@ -1182,15 +1236,31 @@ private fun BoxlessTrackRow(
             )
             .padding(horizontal = 10.dp, vertical = 10.dp)
     } else {
+        val activeBorder = when {
+            isActive && (palette.isSonyEricsson || palette.isVlc || palette.isAppleMusic) -> palette.accent.copy(alpha = 0.55f)
+            else -> palette.surfaceBorder.copy(alpha = if (palette.isAppleMusic) 0.35f else 0.75f)
+        }
+        val bgBrush = when {
+            useActiveBg -> rowBg
+            palette.isSonyEricsson || palette.isVlc -> palette.surfaceBrush
+            else -> Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
+        }
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(rowBg, RoundedCornerShape(18.dp))
+            .clip(rowShape)
+            .background(bgBrush, rowShape)
+            .then(
+                if (!palette.isIpod && !palette.isWinamp && (isActive || palette.isSonyEricsson || palette.isVlc)) {
+                    Modifier.border(0.8.dp, activeBorder, rowShape)
+                } else {
+                    Modifier
+                }
+            )
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
             )
-            .padding(horizontal = 8.dp, vertical = 8.dp)
+            .padding(horizontal = 10.dp, vertical = if (palette.isAppleMusic) 8.dp else 9.dp)
     }
 
     Row(
@@ -1203,6 +1273,15 @@ private fun BoxlessTrackRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if ((palette.isSonyEricsson || palette.isVlc) && isActive) {
+                Box(
+                    modifier = Modifier
+                        .width(3.dp)
+                        .height(34.dp)
+                        .clip(CircleShape)
+                        .background(palette.accent)
+                )
+            }
             Text(
                 text = trackNumber.toString(),
                 style = font.style(11.5f, FontWeight.SemiBold, if (isActive) palette.accentText else palette.textMuted, mono = true),
@@ -1211,10 +1290,25 @@ private fun BoxlessTrackRow(
             ArtworkBox(
                 artStyle = track.artStyle,
                 track = track,
-                cornerRadius = 12.dp,
+                cornerRadius = when {
+                    palette.isSonyEricsson -> 6.dp
+                    palette.isVlc -> 8.dp
+                    palette.isAppleMusic -> 8.dp
+                    else -> 12.dp
+                },
                 modifier = Modifier
                     .size(48.dp)
-                    .border(0.8.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
+                    .border(
+                        0.8.dp,
+                        if (isActive && !palette.isLiquidShell) palette.accent.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.25f),
+                        RoundedCornerShape(
+                            when {
+                                palette.isSonyEricsson -> 6.dp
+                                palette.isVlc || palette.isAppleMusic -> 8.dp
+                                else -> 12.dp
+                            }
+                        )
+                    )
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(

@@ -196,7 +196,14 @@ fun SettingsScreen(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column {
                     Text("Settings", style = font.style(22f, FontWeight.Bold, palette.textPrimary))
-                    Text("Liquid themes, typography, scan, EQ & widgets", style = font.style(12f, FontWeight.Normal, palette.textMuted))
+                    val settingsSubtitle = when (state.appSkin) {
+                        AppSkin.APPLE_MUSIC -> "Apple Music shell, typography, audio, scan & EQ"
+                        AppSkin.VLC_PLAYER -> "VLC shell, playback, scan, EQ & widgets"
+                        AppSkin.SONY_ERICSSON -> "Walkman shell, ClearAudio EQ, scan & widgets"
+                        AppSkin.WINAMP_CLASSIC -> "Winamp shell, skins, audio engine & scan"
+                        else -> "Liquid themes, typography, scan, EQ & widgets"
+                    }
+                    Text(settingsSubtitle, style = font.style(12f, FontWeight.Normal, palette.textMuted))
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     GlassTone.entries.forEach { tone ->
@@ -217,7 +224,7 @@ fun SettingsScreen(
             }
         }
 
-        // 1. Liquid Glass Theme Dropdown Card
+        // 1. Player Skin (Available first across ALL skin Settings)
         item {
             GlassSurface(contentPadding = PaddingValues(14.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -227,151 +234,8 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text("Liquid Glass Theme", style = font.style(12.5f, FontWeight.Bold, palette.textPrimary))
-                            Text("Select refraction shader", style = font.style(11.5f, FontWeight.Normal, palette.textMuted))
-                        }
-                        GlassPill(onClick = { themeOpen = !themeOpen }, padding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
-                            Text(state.themePreset.title, style = font.style(11.5f, FontWeight.SemiBold, palette.textPrimary))
-                            Icon(if (themeOpen) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null, tint = palette.textPrimary, modifier = Modifier.size(16.dp))
-                        }
-                    }
-
-                    AnimatedVisibility(visible = themeOpen) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            GlassSectionDivider()
-                            GlassThemePreset.entries.forEach { preset ->
-                                val active = state.themePreset == preset
-                                GlassPill(
-                                    onClick = {
-                                        viewModel.setThemePreset(preset)
-                                        themeOpen = false
-                                    },
-                                    active = active,
-                                    shape = RoundedCornerShape(16.dp),
-                                    modifier = Modifier.fillMaxWidth(),
-                                    padding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                                ) {
-                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text(
-                                            text = "${preset.title} — ${preset.subtitle}",
-                                            style = font.style(11.5f, if (active) FontWeight.SemiBold else FontWeight.Normal, if (active) palette.activePillContent else palette.textPrimary)
-                                        )
-                                        if (active) Text("✓", style = font.style(11.5f, FontWeight.Bold, palette.activePillContent))
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    GlassSectionDivider()
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Adapt Glass Color to Album Art", style = font.style(12f, FontWeight.Normal, palette.textMuted))
-                        GlassToggleSwitch(checked = state.adaptiveAlbumColor, onCheckedChange = { viewModel.setAdaptiveAlbumColor(it) })
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("AMOLED True Black Mode", style = font.style(12f, FontWeight.Normal, palette.textMuted))
-                        GlassToggleSwitch(
-                            checked = state.glassTone == GlassTone.AMOLED,
-                            onCheckedChange = { viewModel.setGlassTone(if (it) GlassTone.AMOLED else GlassTone.DARK) }
-                        )
-                    }
-
-                    GlassSectionDivider()
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        val lg = state.liquidGlassConfig
-                        var showGlassEngine by remember { mutableStateOf(false) }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { showGlassEngine = !showGlassEngine }
-                                .padding(vertical = 2.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Liquid Glass Engine", style = font.style(12.5f, FontWeight.Bold, palette.textPrimary))
-                                Text(
-                                    text = if (showGlassEngine) "Tap to collapse shader controls" else "Tap to tune blur, refraction & rim light",
-                                    style = font.style(10.5f, FontWeight.Normal, palette.textMuted)
-                                )
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                if (showGlassEngine) {
-                                    GlassPill(
-                                        onClick = { viewModel.resetLiquidGlassConfig() },
-                                        padding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                                    ) {
-                                        Text("Reset", style = font.style(10.5f, FontWeight.SemiBold, palette.textPrimary))
-                                    }
-                                }
-                                GlassPill(
-                                    onClick = { showGlassEngine = !showGlassEngine },
-                                    active = showGlassEngine,
-                                    padding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = if (showGlassEngine) "Hide" else "Tune",
-                                        style = font.style(10.5f, FontWeight.SemiBold, if (showGlassEngine) palette.activePillContent else palette.textPrimary)
-                                    )
-                                }
-                            }
-                        }
-
-                        AnimatedVisibility(visible = showGlassEngine) {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                SliderRow("Color Opacity", "${(lg.colorOpacity * 100).roundToInt()}%", lg.colorOpacity, 0f..1.00f) { v ->
-                                    viewModel.updateLiquidGlassConfig { it.copy(colorOpacity = v) }
-                                }
-                                SliderRow("Contrast Boost", "%.2fx".format(lg.contrastBoost), lg.contrastBoost, 0.50f..1.60f) { v ->
-                                    viewModel.updateLiquidGlassConfig { it.copy(contrastBoost = v) }
-                                }
-                                SliderRow("Rim Light Strength", "${(lg.rimLightStrength * 100).roundToInt()}%", lg.rimLightStrength, 0f..1f) { v ->
-                                    viewModel.updateLiquidGlassConfig { it.copy(rimLightStrength = v) }
-                                }
-                                SliderRow("Rim Light Rotation", "${lg.rimLightRotationDeg.roundToInt()}°", lg.rimLightRotationDeg, 0f..360f) { v ->
-                                    viewModel.updateLiquidGlassConfig { it.copy(rimLightRotationDeg = v) }
-                                }
-                                SliderRow("Soft Rim Strength", "${(lg.softRimStrength * 100).roundToInt()}%", lg.softRimStrength, 0f..0.60f) { v ->
-                                    viewModel.updateLiquidGlassConfig { it.copy(softRimStrength = v) }
-                                }
-                                SliderRow("Soft Rim Width", "%.1f dp".format(lg.softRimWidthDp), lg.softRimWidthDp, 0.4f..3.0f) { v ->
-                                    viewModel.updateLiquidGlassConfig { it.copy(softRimWidthDp = v) }
-                                }
-                                SliderRow("Glass Blur", "${state.glassBlurPx.roundToInt()} px", state.glassBlurPx, 0f..100f) { v ->
-                                    viewModel.setBlurPx(v)
-                                }
-                                SliderRow("Refraction Strength", "%.1f".format(lg.refractionStrength), lg.refractionStrength, 0f..8f) { v ->
-                                    viewModel.updateLiquidGlassConfig { it.copy(refractionStrength = v) }
-                                }
-                                SliderRow("Refraction Width", "${(lg.refractionWidth * 100).roundToInt()}%", lg.refractionWidth, 0.02f..0.35f) { v ->
-                                    viewModel.updateLiquidGlassConfig { it.copy(refractionWidth = v) }
-                                }
-                                SliderRow("Chromatic Aberration", "%.1f".format(lg.chromaticAberration), lg.chromaticAberration, 0f..3f) { v ->
-                                    viewModel.updateLiquidGlassConfig { it.copy(chromaticAberration = v) }
-                                }
-                                SliderRow("Shadow Strength", "${(lg.shadowStrength * 100).roundToInt()}%", lg.shadowStrength, 0f..1f) { v ->
-                                    viewModel.updateLiquidGlassConfig { it.copy(shadowStrength = v) }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // 1B. Player Skin (Hardware Shell & Navigation Mode — Separate from Glass Theme)
-        item {
-            GlassSurface(contentPadding = PaddingValues(14.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text("Skin", style = font.style(12.5f, FontWeight.Bold, palette.textPrimary))
-                            Text("Hardware shell & player UI", style = font.style(11.5f, FontWeight.Normal, palette.textMuted))
+                            Text("Player Skin", style = font.style(12.5f, FontWeight.Bold, palette.textPrimary))
+                            Text("Switch between all 6 hardware & app shells", style = font.style(11.5f, FontWeight.Normal, palette.textMuted))
                         }
                         GlassPill(onClick = { skinOpen = !skinOpen }, padding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
                             Text(state.appSkin.title, style = font.style(11.5f, FontWeight.SemiBold, palette.textPrimary))
@@ -390,7 +254,7 @@ fun SettingsScreen(
                                         skinOpen = false
                                     },
                                     active = active,
-                                    shape = RoundedCornerShape(16.dp),
+                                    shape = RoundedCornerShape(14.dp),
                                     modifier = Modifier.fillMaxWidth(),
                                     padding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                                 ) {
@@ -400,6 +264,162 @@ fun SettingsScreen(
                                             style = font.style(11.5f, if (active) FontWeight.SemiBold else FontWeight.Normal, if (active) palette.activePillContent else palette.textPrimary)
                                         )
                                         if (active) Text("✓", style = font.style(11.5f, FontWeight.Bold, palette.activePillContent))
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (state.appSkin != AppSkin.LIQUID_SHELL) {
+                        GlassSectionDivider()
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("AMOLED True Black Mode", style = font.style(12f, FontWeight.Normal, palette.textMuted))
+                            GlassToggleSwitch(
+                                checked = state.glassTone == GlassTone.AMOLED,
+                                onCheckedChange = { viewModel.setGlassTone(if (it) GlassTone.AMOLED else GlassTone.DARK) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 1B. Liquid Glass Theme & Shader Engine (Shown in Liquid Shell skin)
+        if (state.appSkin == AppSkin.LIQUID_SHELL) {
+            item {
+                GlassSurface(contentPadding = PaddingValues(14.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text("Liquid Glass Theme", style = font.style(12.5f, FontWeight.Bold, palette.textPrimary))
+                                Text("Select refraction shader", style = font.style(11.5f, FontWeight.Normal, palette.textMuted))
+                            }
+                            GlassPill(onClick = { themeOpen = !themeOpen }, padding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
+                                Text(state.themePreset.title, style = font.style(11.5f, FontWeight.SemiBold, palette.textPrimary))
+                                Icon(if (themeOpen) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null, tint = palette.textPrimary, modifier = Modifier.size(16.dp))
+                            }
+                        }
+
+                        AnimatedVisibility(visible = themeOpen) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                GlassSectionDivider()
+                                GlassThemePreset.entries.forEach { preset ->
+                                    val active = state.themePreset == preset
+                                    GlassPill(
+                                        onClick = {
+                                            viewModel.setThemePreset(preset)
+                                            themeOpen = false
+                                        },
+                                        active = active,
+                                        shape = RoundedCornerShape(16.dp),
+                                        modifier = Modifier.fillMaxWidth(),
+                                        padding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                    ) {
+                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text(
+                                                text = "${preset.title} — ${preset.subtitle}",
+                                                style = font.style(11.5f, if (active) FontWeight.SemiBold else FontWeight.Normal, if (active) palette.activePillContent else palette.textPrimary)
+                                            )
+                                            if (active) Text("✓", style = font.style(11.5f, FontWeight.Bold, palette.activePillContent))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        GlassSectionDivider()
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("Adapt Glass Color to Album Art", style = font.style(12f, FontWeight.Normal, palette.textMuted))
+                            GlassToggleSwitch(checked = state.adaptiveAlbumColor, onCheckedChange = { viewModel.setAdaptiveAlbumColor(it) })
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("AMOLED True Black Mode", style = font.style(12f, FontWeight.Normal, palette.textMuted))
+                            GlassToggleSwitch(
+                                checked = state.glassTone == GlassTone.AMOLED,
+                                onCheckedChange = { viewModel.setGlassTone(if (it) GlassTone.AMOLED else GlassTone.DARK) }
+                            )
+                        }
+
+                        GlassSectionDivider()
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            val lg = state.liquidGlassConfig
+                            var showGlassEngine by remember { mutableStateOf(false) }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { showGlassEngine = !showGlassEngine }
+                                    .padding(vertical = 2.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Liquid Glass Engine", style = font.style(12.5f, FontWeight.Bold, palette.textPrimary))
+                                    Text(
+                                        text = if (showGlassEngine) "Tap to collapse shader controls" else "Tap to tune blur, refraction & rim light",
+                                        style = font.style(10.5f, FontWeight.Normal, palette.textMuted)
+                                    )
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    if (showGlassEngine) {
+                                        GlassPill(
+                                            onClick = { viewModel.resetLiquidGlassConfig() },
+                                            padding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                        ) {
+                                            Text("Reset", style = font.style(10.5f, FontWeight.SemiBold, palette.textPrimary))
+                                        }
+                                    }
+                                    GlassPill(
+                                        onClick = { showGlassEngine = !showGlassEngine },
+                                        active = showGlassEngine,
+                                        padding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(
+                                            text = if (showGlassEngine) "Hide" else "Tune",
+                                            style = font.style(10.5f, FontWeight.SemiBold, if (showGlassEngine) palette.activePillContent else palette.textPrimary)
+                                        )
+                                    }
+                                }
+                            }
+
+                            AnimatedVisibility(visible = showGlassEngine) {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    SliderRow("Color Opacity", "${(lg.colorOpacity * 100).roundToInt()}%", lg.colorOpacity, 0f..1.00f) { v ->
+                                        viewModel.updateLiquidGlassConfig { it.copy(colorOpacity = v) }
+                                    }
+                                    SliderRow("Contrast Boost", "%.2fx".format(lg.contrastBoost), lg.contrastBoost, 0.50f..1.60f) { v ->
+                                        viewModel.updateLiquidGlassConfig { it.copy(contrastBoost = v) }
+                                    }
+                                    SliderRow("Rim Light Strength", "${(lg.rimLightStrength * 100).roundToInt()}%", lg.rimLightStrength, 0f..1f) { v ->
+                                        viewModel.updateLiquidGlassConfig { it.copy(rimLightStrength = v) }
+                                    }
+                                    SliderRow("Rim Light Rotation", "${lg.rimLightRotationDeg.roundToInt()}°", lg.rimLightRotationDeg, 0f..360f) { v ->
+                                        viewModel.updateLiquidGlassConfig { it.copy(rimLightRotationDeg = v) }
+                                    }
+                                    SliderRow("Soft Rim Strength", "${(lg.softRimStrength * 100).roundToInt()}%", lg.softRimStrength, 0f..0.60f) { v ->
+                                        viewModel.updateLiquidGlassConfig { it.copy(softRimStrength = v) }
+                                    }
+                                    SliderRow("Soft Rim Width", "%.1f dp".format(lg.softRimWidthDp), lg.softRimWidthDp, 0.4f..3.0f) { v ->
+                                        viewModel.updateLiquidGlassConfig { it.copy(softRimWidthDp = v) }
+                                    }
+                                    SliderRow("Glass Blur", "${state.glassBlurPx.roundToInt()} px", state.glassBlurPx, 0f..100f) { v ->
+                                        viewModel.setBlurPx(v)
+                                    }
+                                    SliderRow("Refraction Strength", "%.1f".format(lg.refractionStrength), lg.refractionStrength, 0f..8f) { v ->
+                                        viewModel.updateLiquidGlassConfig { it.copy(refractionStrength = v) }
+                                    }
+                                    SliderRow("Refraction Width", "${(lg.refractionWidth * 100).roundToInt()}%", lg.refractionWidth, 0.02f..0.35f) { v ->
+                                        viewModel.updateLiquidGlassConfig { it.copy(refractionWidth = v) }
+                                    }
+                                    SliderRow("Chromatic Aberration", "%.1f".format(lg.chromaticAberration), lg.chromaticAberration, 0f..3f) { v ->
+                                        viewModel.updateLiquidGlassConfig { it.copy(chromaticAberration = v) }
+                                    }
+                                    SliderRow("Shadow Strength", "${(lg.shadowStrength * 100).roundToInt()}%", lg.shadowStrength, 0f..1f) { v ->
+                                        viewModel.updateLiquidGlassConfig { it.copy(shadowStrength = v) }
                                     }
                                 }
                             }
@@ -776,7 +796,7 @@ fun SettingsScreen(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Home Screen Widgets", style = font.style(12.5f, FontWeight.Bold, palette.textPrimary))
-                            Text("Liquid Glass & Winamp Classic widgets", style = font.style(11.5f, FontWeight.Normal, palette.textMuted))
+                            Text("Skin-matched & Winamp Classic widgets", style = font.style(11.5f, FontWeight.Normal, palette.textMuted))
                         }
                         GlassPill(onClick = { viewModel.navigate(AppScreen.WIDGET) }, active = true, padding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
                             Text("Add / Preview", style = font.style(11.5f, FontWeight.SemiBold, palette.activePillContent))

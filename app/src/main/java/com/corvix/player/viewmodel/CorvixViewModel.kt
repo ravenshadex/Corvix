@@ -423,7 +423,10 @@ class CorvixViewModel(application: Application) : AndroidViewModel(application) 
         val startScreen = when (selectedSkin) {
             AppSkin.WINAMP_CLASSIC -> AppScreen.NOW_PLAYING
             AppSkin.CLASSIC_IPOD -> AppScreen.IPOD_MENU
-            AppSkin.LIQUID_SHELL -> AppScreen.LIBRARY
+            AppSkin.LIQUID_SHELL,
+            AppSkin.APPLE_MUSIC,
+            AppSkin.VLC_PLAYER,
+            AppSkin.SONY_ERICSSON -> AppScreen.LIBRARY
         }
         _uiState.update {
             it.copy(

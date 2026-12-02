@@ -266,8 +266,8 @@ fun CorvixVerticalEqSlider(
 @Composable
 private fun LiquidGlassSliderThumb(modifier: Modifier = Modifier) {
     val palette = LocalCorvixPalette.current
-    Box(
-        modifier = modifier
+    val thumbModifier = if (palette.isLiquidShell) {
+        modifier
             .liquidGlassSurface(
                 shape = CircleShape,
                 isDark = palette.isDark,
@@ -291,5 +291,18 @@ private fun LiquidGlassSliderThumb(modifier: Modifier = Modifier) {
                 ),
                 CircleShape
             )
-    )
+    } else {
+        modifier
+            .clip(CircleShape)
+            .background(
+                if (palette.isSonyEricsson || palette.isVlc || palette.isAppleMusic) {
+                    Brush.verticalGradient(listOf(palette.accent, palette.accentSecondary))
+                } else {
+                    Brush.verticalGradient(listOf(Color.White, Color(0xFFD1D5DB)))
+                },
+                CircleShape
+            )
+            .border(1.dp, Color.White.copy(alpha = 0.7f), CircleShape)
+    }
+    Box(modifier = thumbModifier)
 }

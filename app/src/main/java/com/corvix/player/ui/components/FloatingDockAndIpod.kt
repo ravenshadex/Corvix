@@ -120,36 +120,60 @@ fun FloatingGlassBottomDock(
             ),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Compact Half-Screen Floating Liquid Glass Mini-Player + Nearby Shuffle Pill
+        // Compact Half-Screen Floating Mini-Player + Nearby Shuffle Pill
+        val miniShapeRadius = when {
+            palette.isSonyEricsson -> 10.dp
+            palette.isVlc -> 12.dp
+            palette.isAppleMusic -> 16.dp
+            else -> 22.dp
+        }
+        val miniShape = RoundedCornerShape(miniShapeRadius)
+        val miniBgColor = when {
+            palette.isSonyEricsson -> if (palette.isDark) Color(0xF2222631) else Color(0xF5ECEFF5)
+            palette.isVlc -> if (palette.isDark) Color(0xF51E1E1E) else Color(0xFAFFFFFF)
+            palette.isAppleMusic -> if (palette.isDark) Color(0xEE1C1C1E) else Color(0xF5FFFFFF)
+            else -> if (palette.isDark) Color(0xD90B0E14) else Color(0xEDF4F7FC)
+        }
+        val miniModifier = if (palette.isLiquidShell) {
+            Modifier
+                .fillMaxWidth(0.54f)
+                .height(54.dp)
+                .background(color = miniBgColor, shape = miniShape)
+                .liquidGlassSurface(
+                    shape = miniShape,
+                    isDark = palette.isDark,
+                    isAmoled = palette.isAmoled,
+                    strong = true,
+                    frostBoost = frostBoost,
+                    elevation = 16.dp,
+                    brightRim = true,
+                    preset = palette.preset,
+                    accent = palette.accent,
+                    accentSecondary = palette.accentSecondary
+                )
+                .liquidGlassLens(cornerRadius = miniShapeRadius)
+                .clickable { onNavigate(AppScreen.NOW_PLAYING) }
+        } else {
+            Modifier
+                .fillMaxWidth(0.54f)
+                .height(54.dp)
+                .clip(miniShape)
+                .background(palette.surfaceStrongBrush, miniShape)
+                .border(
+                    width = if (palette.isSonyEricsson) 1.2.dp else palette.surfaceBorderWidth,
+                    color = if (palette.isSonyEricsson) palette.accent.copy(alpha = 0.55f) else palette.surfaceStrongBorder,
+                    shape = miniShape
+                )
+                .clickable { onNavigate(AppScreen.NOW_PLAYING) }
+        }
+
         if (currentTrack.id != 0L) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(0.54f)
-                        .height(54.dp)
-                        .background(
-                            color = if (palette.isDark) Color(0xD90B0E14) else Color(0xEDF4F7FC),
-                            shape = RoundedCornerShape(22.dp)
-                        )
-                        .liquidGlassSurface(
-                            shape = RoundedCornerShape(22.dp),
-                            isDark = palette.isDark,
-                            isAmoled = palette.isAmoled,
-                            strong = true,
-                            frostBoost = frostBoost,
-                            elevation = 16.dp,
-                            brightRim = true,
-                            preset = palette.preset,
-                            accent = palette.accent,
-                            accentSecondary = palette.accentSecondary
-                        )
-                        .liquidGlassLens(cornerRadius = 22.dp)
-                        .clickable { onNavigate(AppScreen.NOW_PLAYING) }
-                ) {
+                Box(modifier = miniModifier) {
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
@@ -160,7 +184,7 @@ fun FloatingGlassBottomDock(
                         ArtworkBox(
                             artStyle = currentTrack.artStyle,
                             track = currentTrack,
-                            cornerRadius = 10.dp,
+                            cornerRadius = if (palette.isSonyEricsson) 6.dp else if (palette.isVlc) 8.dp else 10.dp,
                             modifier = Modifier.size(36.dp)
                         )
                         Column(modifier = Modifier.weight(1f)) {
@@ -180,7 +204,7 @@ fun FloatingGlassBottomDock(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(2.dp)
+                                    .height(if (palette.isSonyEricsson || palette.isVlc) 2.5.dp else 2.dp)
                                     .clip(CircleShape)
                                     .background(
                                         if (palette.isDark) Color.White.copy(alpha = 0.16f)
@@ -193,8 +217,11 @@ fun FloatingGlassBottomDock(
                                         .fillMaxHeight()
                                         .clip(CircleShape)
                                         .background(
-                                            if (palette.isDark) Color.White.copy(alpha = 0.90f)
-                                            else Color(0xFF0F172A)
+                                            when {
+                                                palette.isAppleMusic || palette.isVlc || palette.isSonyEricsson -> palette.accent
+                                                palette.isDark -> Color.White.copy(alpha = 0.90f)
+                                                else -> Color(0xFF0F172A)
+                                            }
                                         )
                                 )
                             }
@@ -207,7 +234,7 @@ fun FloatingGlassBottomDock(
                             Icon(
                                 imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                 contentDescription = "Play or Pause",
-                                tint = palette.textPrimary,
+                                tint = if (palette.isVlc || palette.isSonyEricsson) palette.accent else palette.textPrimary,
                                 modifier = Modifier
                                     .size(26.dp)
                                     .clip(CircleShape)
@@ -231,15 +258,16 @@ fun FloatingGlassBottomDock(
                 Box(
                     modifier = Modifier
                         .height(54.dp)
+                        .clip(miniShape)
                         .background(
-                            color = if (palette.isDark) Color(0xD90B0E14) else Color(0xEDF4F7FC),
-                            shape = RoundedCornerShape(22.dp)
+                            color = miniBgColor,
+                            shape = miniShape
                         )
                 ) {
                     GlassPill(
                         onClick = onToggleShuffle,
                         active = isShuffle,
-                        shape = RoundedCornerShape(22.dp),
+                        shape = miniShape,
                         modifier = Modifier.height(54.dp),
                         padding = PaddingValues(horizontal = 14.dp)
                     ) {
@@ -264,10 +292,17 @@ fun FloatingGlassBottomDock(
             }
         }
 
-        // Translucent 64dp 4-Tab Liquid Glass Dock with Glossy Sliding Lens Pill
+        // Translucent 64dp 4-Tab Dock (Liquid Glass pill or skin-matched dock bar)
         val dockHeight = (64f * metrics.scale).coerceIn(58f, 68f).dp
-        BoxWithConstraints(
-            modifier = Modifier
+        val dockRadius = when {
+            palette.isSonyEricsson -> 14.dp
+            palette.isVlc -> 16.dp
+            palette.isAppleMusic -> 26.dp
+            else -> 999.dp
+        }
+        val dockShape = RoundedCornerShape(dockRadius)
+        val dockModifier = if (palette.isLiquidShell) {
+            Modifier
                 .fillMaxWidth()
                 .height(dockHeight)
                 .background(
@@ -288,7 +323,28 @@ fun FloatingGlassBottomDock(
                 )
                 .liquidGlassLens(cornerRadius = 999.dp)
                 .padding(5.dp)
-        ) {
+        } else {
+            Modifier
+                .fillMaxWidth()
+                .height(dockHeight)
+                .clip(dockShape)
+                .background(palette.surfaceStrongBrush, dockShape)
+                .border(
+                    width = if (palette.isSonyEricsson) 1.2.dp else palette.surfaceBorderWidth,
+                    color = if (palette.isSonyEricsson) palette.surfaceHighlight.copy(alpha = 0.25f) else palette.surfaceStrongBorder,
+                    shape = dockShape
+                )
+                .padding(5.dp)
+        }
+        val activeCapsuleShape = RoundedCornerShape(
+            when {
+                palette.isSonyEricsson -> 10.dp
+                palette.isVlc -> 12.dp
+                palette.isAppleMusic -> 22.dp
+                else -> 999.dp
+            }
+        )
+        BoxWithConstraints(modifier = dockModifier) {
             val tabWidth = maxWidth / 4f
             val indicatorOffset by animateDpAsState(
                 targetValue = tabWidth * activeIdx,
@@ -302,38 +358,53 @@ fun FloatingGlassBottomDock(
                     .width(tabWidth)
                     .fillMaxHeight()
                     .padding(horizontal = 2.dp)
-                    .clip(CircleShape)
+                    .clip(activeCapsuleShape)
                     .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = if (palette.isDark) 0.24f else 0.96f),
-                                Color.White.copy(alpha = if (palette.isDark) 0.12f else 0.80f)
+                        when {
+                            palette.isAppleMusic -> Brush.verticalGradient(
+                                listOf(palette.accent.copy(alpha = 0.22f), palette.accent.copy(alpha = 0.14f))
                             )
-                        ),
-                        CircleShape
+                            palette.isVlc -> Brush.verticalGradient(
+                                listOf(palette.accent.copy(alpha = 0.24f), palette.accent.copy(alpha = 0.16f))
+                            )
+                            palette.isSonyEricsson -> Brush.verticalGradient(
+                                listOf(palette.accent.copy(alpha = 0.30f), palette.accentSecondary.copy(alpha = 0.16f))
+                            )
+                            else -> Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = if (palette.isDark) 0.24f else 0.96f),
+                                    Color.White.copy(alpha = if (palette.isDark) 0.12f else 0.80f)
+                                )
+                            )
+                        },
+                        activeCapsuleShape
                     )
                     .border(
                         1.1.dp,
-                        Brush.verticalGradient(
-                            listOf(Color.White.copy(alpha = 0.65f), Color.White.copy(alpha = 0.16f))
-                        ),
-                        CircleShape
+                        when {
+                            palette.isAppleMusic || palette.isVlc || palette.isSonyEricsson ->
+                                Brush.verticalGradient(listOf(palette.accent.copy(alpha = 0.75f), palette.accent.copy(alpha = 0.25f)))
+                            else -> Brush.verticalGradient(
+                                listOf(Color.White.copy(alpha = 0.65f), Color.White.copy(alpha = 0.16f))
+                            )
+                        },
+                        activeCapsuleShape
                     )
             )
 
             Row(modifier = Modifier.fillMaxSize()) {
                 tabs.forEach { tab ->
                     val selected = tab.screen == currentScreen
-                    val tint = if (selected) {
-                        if (palette.isDark) Color.White else Color(0xFF0F172A)
-                    } else {
-                        if (palette.isDark) Color(0xFFCBD5E1) else Color(0xA60F172A)
+                    val tint = when {
+                        selected && (palette.isAppleMusic || palette.isVlc || palette.isSonyEricsson) -> palette.accent
+                        selected -> if (palette.isDark) Color.White else Color(0xFF0F172A)
+                        else -> if (palette.isDark) Color(0xFFCBD5E1) else Color(0xA60F172A)
                     }
                     Column(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .clip(CircleShape)
+                            .clip(activeCapsuleShape)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null

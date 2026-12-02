@@ -85,7 +85,23 @@ import kotlin.math.sin
 @Composable
 fun CorvixAmbientOrbs(modifier: Modifier = Modifier) {
     val palette = LocalCorvixPalette.current
-    if (palette.orbAlpha <= 0.01f) return
+    if (palette.orbAlpha <= 0.01f || !palette.isLiquidShell) {
+        if (palette.isAppleMusic && palette.orbAlpha > 0.01f) {
+            Box(
+                modifier = modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                palette.accent.copy(alpha = (palette.orbAlpha * 0.42f).coerceIn(0f, 0.22f)),
+                                Color.Transparent
+                            )
+                        )
+                    )
+            )
+        }
+        return
+    }
 
     val transition = rememberInfiniteTransition(label = "corvix_orbs")
     val phaseA by transition.animateFloat(
@@ -212,7 +228,7 @@ fun GlassSurface(
     val shape = RoundedCornerShape(radius)
     val frostBoost = (palette.blurDp.value / 100f).coerceIn(0f, 1f)
 
-    val containerModifier = if (!palette.isIpod && !palette.isWinamp) {
+    val containerModifier = if (palette.isLiquidShell) {
         modifier
             .liquidGlassSurface(
                 shape = shape,
@@ -235,6 +251,22 @@ fun GlassSurface(
             .clip(shape)
             .background(bgBrush, shape)
             .border(palette.surfaceBorderWidth, borderColor, shape)
+            .then(
+                if (palette.isSonyEricsson) {
+                    Modifier.border(
+                        width = 0.6.dp,
+                        brush = Brush.verticalGradient(
+                            listOf(
+                                palette.surfaceHighlight.copy(alpha = if (palette.isDark) 0.24f else 0.72f),
+                                Color.Transparent
+                            )
+                        ),
+                        shape = shape
+                    )
+                } else {
+                    Modifier
+                }
+            )
             .padding(contentPadding)
     }
 
@@ -261,7 +293,7 @@ fun GlassPill(
     }
     val interactionSource = remember { MutableInteractionSource() }
 
-    if (!palette.isIpod && !palette.isWinamp) {
+    if (palette.isLiquidShell) {
         val cfg = LocalLiquidGlassConfig.current
         val fillBrush = if (active) {
             val c = cfg.contrastBoost
@@ -399,6 +431,44 @@ fun GlassToggleSwitch(
         else -> SolidColor(Color.White.copy(alpha = 0.75f))
     }
 
+    val thumbModifier = Modifier
+        .offset(x = thumbOffset, y = 3.dp)
+        .width(24.dp)
+        .height(20.dp)
+        .then(
+            if (palette.isLiquidShell) {
+                Modifier.liquidGlassSurface(
+                    shape = CircleShape,
+                    isDark = palette.isDark,
+                    isAmoled = palette.isAmoled,
+                    strong = false,
+                    elevation = 4.dp,
+                    borderWidth = 0.85.dp,
+                    brightRim = true,
+                    preset = palette.preset,
+                    accent = palette.accent,
+                    accentSecondary = palette.accentSecondary
+                )
+            } else {
+                Modifier
+                    .clip(CircleShape)
+                    .border(
+                        width = 0.8.dp,
+                        color = if (palette.isSonyEricsson && checked) palette.accent else palette.surfaceBorder,
+                        shape = CircleShape
+                    )
+            }
+        )
+        .background(
+            Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = if (!palette.isLiquidShell) 0.96f else if (palette.isDark) 0.32f else 0.92f),
+                    Color.White.copy(alpha = if (!palette.isLiquidShell) 0.88f else if (palette.isDark) 0.08f else 0.65f),
+                    Color.White.copy(alpha = if (!palette.isLiquidShell) 0.94f else if (palette.isDark) 0.18f else 0.82f)
+                )
+            ),
+            CircleShape
+        )
     Box(
         modifier = modifier
             .alpha(if (enabled) 1f else 0.42f)
@@ -413,34 +483,7 @@ fun GlassToggleSwitch(
                 indication = null
             ) { onCheckedChange(!checked) }
     ) {
-        Box(
-            modifier = Modifier
-                .offset(x = thumbOffset, y = 3.dp)
-                .width(24.dp)
-                .height(20.dp)
-                .liquidGlassSurface(
-                    shape = CircleShape,
-                    isDark = palette.isDark,
-                    isAmoled = palette.isAmoled,
-                    strong = false,
-                    elevation = 4.dp,
-                    borderWidth = 0.85.dp,
-                    brightRim = true,
-                    preset = palette.preset,
-                    accent = palette.accent,
-                    accentSecondary = palette.accentSecondary
-                )
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = if (palette.isDark) 0.32f else 0.92f),
-                            Color.White.copy(alpha = if (palette.isDark) 0.08f else 0.65f),
-                            Color.White.copy(alpha = if (palette.isDark) 0.18f else 0.82f)
-                        )
-                    ),
-                    CircleShape
-                )
-        )
+        Box(modifier = thumbModifier)
     }
 }
 

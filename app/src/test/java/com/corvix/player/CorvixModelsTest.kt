@@ -46,7 +46,7 @@ class CorvixModelsTest {
     @Test
     fun presetCountsMatchDesignSpecification() {
         assertEquals(9, GlassThemePreset.entries.size)
-        assertEquals(3, AppSkin.entries.size)
+        assertEquals(6, AppSkin.entries.size)
         assertEquals(11, AppTypography.entries.size)
         assertEquals(5, SeekBarStyle.entries.size)
         assertEquals(11, VisualizerStyle.entries.size)
@@ -62,6 +62,42 @@ class CorvixModelsTest {
             blurIntensity = 28f
         )
         assertTrue(winampPalette.isWinamp)
+
+        val applePalette = buildCorvixPalette(
+            tone = com.corvix.player.model.GlassTone.DARK,
+            preset = GlassThemePreset.LIQUID,
+            skin = AppSkin.APPLE_MUSIC,
+            adaptiveAlbumColor = true,
+            trackPrimary = androidx.compose.ui.graphics.Color.Cyan,
+            trackSecondary = androidx.compose.ui.graphics.Color.Blue,
+            trackOrbs = listOf(androidx.compose.ui.graphics.Color.Cyan),
+            blurIntensity = 28f
+        )
+        assertTrue(applePalette.isAppleMusic)
+
+        val vlcPalette = buildCorvixPalette(
+            tone = com.corvix.player.model.GlassTone.DARK,
+            preset = GlassThemePreset.LIQUID,
+            skin = AppSkin.VLC_PLAYER,
+            adaptiveAlbumColor = true,
+            trackPrimary = androidx.compose.ui.graphics.Color.Cyan,
+            trackSecondary = androidx.compose.ui.graphics.Color.Blue,
+            trackOrbs = listOf(androidx.compose.ui.graphics.Color.Cyan),
+            blurIntensity = 28f
+        )
+        assertTrue(vlcPalette.isVlc)
+
+        val sePalette = buildCorvixPalette(
+            tone = com.corvix.player.model.GlassTone.DARK,
+            preset = GlassThemePreset.LIQUID,
+            skin = AppSkin.SONY_ERICSSON,
+            adaptiveAlbumColor = true,
+            trackPrimary = androidx.compose.ui.graphics.Color.Cyan,
+            trackSecondary = androidx.compose.ui.graphics.Color.Blue,
+            trackOrbs = listOf(androidx.compose.ui.graphics.Color.Cyan),
+            blurIntensity = 28f
+        )
+        assertTrue(sePalette.isSonyEricsson)
     }
 
     @Test

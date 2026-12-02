@@ -281,19 +281,29 @@ fun CorvixShellContent(
                                                 .fillMaxWidth()
                                                 .background(Color(0xFF222436))
                                                 .border(1.dp, Color(0xFF5B627B))
-                                                .clickable { viewModel.navigate(AppScreen.NOW_PLAYING) }
                                                 .padding(horizontal = 14.dp, vertical = 10.dp),
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
                                                 text = "⚡ ← Return to Winamp Classic",
-                                                style = font.style(12.5f, FontWeight.Bold, Color(0xFFD8B95B), mono = true)
+                                                style = font.style(12.5f, FontWeight.Bold, Color(0xFFD8B95B), mono = true),
+                                                modifier = Modifier.clickable { viewModel.navigate(AppScreen.NOW_PLAYING) }
                                             )
-                                            Text(
-                                                text = "BACK",
-                                                style = font.style(11f, FontWeight.Bold, Color(0xFF00FF00), mono = true)
-                                            )
+                                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                if (state.currentScreen != AppScreen.SETTINGS) {
+                                                    Text(
+                                                        text = "SKINS",
+                                                        style = font.style(11f, FontWeight.Bold, Color(0xFFD8B95B), mono = true),
+                                                        modifier = Modifier.clickable { viewModel.navigate(AppScreen.SETTINGS) }
+                                                    )
+                                                }
+                                                Text(
+                                                    text = "BACK",
+                                                    style = font.style(11f, FontWeight.Bold, Color(0xFF00FF00), mono = true),
+                                                    modifier = Modifier.clickable { viewModel.navigate(AppScreen.NOW_PLAYING) }
+                                                )
+                                            }
                                         }
                                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                                             when (state.currentScreen) {

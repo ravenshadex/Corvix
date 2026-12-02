@@ -275,13 +275,34 @@ private fun NowPlayingTopHeader(
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.45f), CircleShape)
-                    .border(0.85.dp, Color.White.copy(alpha = 0.22f), CircleShape)
+                    .background(
+                        when {
+                            palette.isSonyEricsson -> Color(0xFF1F2430)
+                            palette.isVlc -> Color(0xFF212121)
+                            palette.isAppleMusic -> palette.accent.copy(alpha = 0.16f)
+                            else -> Color.Black.copy(alpha = 0.45f)
+                        },
+                        CircleShape
+                    )
+                    .border(
+                        0.85.dp,
+                        when {
+                            palette.isSonyEricsson || palette.isVlc || palette.isAppleMusic -> palette.accent.copy(alpha = 0.55f)
+                            else -> Color.White.copy(alpha = 0.22f)
+                        },
+                        CircleShape
+                    )
                     .clickable { viewModel.openSheet(SheetType.SIGNAL) }
                     .padding(horizontal = 14.dp, vertical = 6.dp)
             ) {
+                val skinPrefix = when {
+                    palette.isAppleMusic -> "APPLE MUSIC"
+                    palette.isVlc -> "VLC"
+                    palette.isSonyEricsson -> "WALKMAN"
+                    else -> "NOW PLAYING"
+                }
                 Text(
-                    text = "NOW PLAYING · ${track.shortFormat} · ${state.activeSink.shortName.uppercase()}",
+                    text = "$skinPrefix · ${track.shortFormat} · ${state.activeSink.shortName.uppercase()}",
                     style = font.style(11f, FontWeight.SemiBold, Color(0xFFF5F5F5), mono = true),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -308,12 +329,26 @@ private fun NowPlayingArtworkCard(
     var artWidthPx by remember { mutableStateOf(1f) }
     var dragOffsetX by remember { mutableStateOf(0f) }
 
+    val artCorner = when {
+        palette.isSonyEricsson -> 10.dp
+        palette.isVlc -> 14.dp
+        palette.isAppleMusic -> 18.dp
+        else -> 26.dp
+    }
+
     Box(
         modifier = Modifier
             .size(artSize)
             .onSizeChanged { artWidthPx = it.width.toFloat().coerceAtLeast(1f) }
             .offset { IntOffset(dragOffsetX.roundToInt(), 0) }
-            .clip(RoundedCornerShape(26.dp))
+            .clip(RoundedCornerShape(artCorner))
+            .then(
+                if (palette.isSonyEricsson) {
+                    Modifier.border(1.5.dp, palette.accent.copy(alpha = 0.45f), RoundedCornerShape(artCorner))
+                } else {
+                    Modifier
+                }
+            )
             .pointerInput(track.id, state.lyricsDrawerOpen) {
                 if (state.lyricsDrawerOpen) return@pointerInput
                 var mode = 0
@@ -725,25 +760,47 @@ private fun NowPlayingTransportDeck(
         GlassPill(onClick = { viewModel.prevTrack() }, padding = PaddingValues(13.dp)) {
             Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous", tint = palette.textPrimary, modifier = Modifier.size(24.dp))
         }
+        val playShape = when {
+            palette.isSonyEricsson -> CircleShape
+            palette.isVlc -> RoundedCornerShape(18.dp)
+            else -> CircleShape
+        }
+        val playBgModifier = if (palette.isLiquidShell) {
+            Modifier.drawBehind {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            palette.accent.copy(alpha = 0.42f),
+                            palette.accent.copy(alpha = 0.14f),
+                            Color.Transparent
+                        ),
+                        radius = size.maxDimension * 0.85f
+                    ),
+                    radius = size.maxDimension * 0.85f
+                )
+            }
+        } else {
+            Modifier.drawBehind {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            palette.accent.copy(alpha = if (palette.isSonyEricsson) 0.55f else 0.32f),
+                            Color.Transparent
+                        ),
+                        radius = size.maxDimension * 0.82f
+                    ),
+                    radius = size.maxDimension * 0.82f
+                )
+            }
+        }
         GlassPill(
             onClick = { viewModel.togglePlay() },
             active = true,
+            shape = playShape,
             padding = PaddingValues(0.dp),
             modifier = Modifier
                 .size(playBtnSize)
-                .drawBehind {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                palette.accent.copy(alpha = 0.42f),
-                                palette.accent.copy(alpha = 0.14f),
-                                Color.Transparent
-                            ),
-                            radius = size.maxDimension * 0.85f
-                        ),
-                        radius = size.maxDimension * 0.85f
-                    )
-                }
+                .then(playBgModifier)
         ) {
             Icon(
                 imageVector = if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
@@ -862,8 +919,8 @@ private fun NowPlayingUpNextCard(
         targetHeight = if (targetHeight >= mid) expandedHeight else collapsedHeight
     }
 
-    Column(
-        modifier = Modifier
+    val upNextModifier = if (palette.isLiquidShell) {
+        Modifier
             .fillMaxWidth()
             .liquidGlassSurface(
                 shape = cardShape,
@@ -875,6 +932,20 @@ private fun NowPlayingUpNextCard(
                 accent = palette.accent,
                 accentSecondary = palette.accentSecondary
             )
+    } else {
+        Modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .background(palette.surfaceStrongBrush, cardShape)
+            .border(
+                width = palette.surfaceBorderWidth,
+                color = if (palette.isSonyEricsson) palette.accent.copy(alpha = 0.42f) else palette.surfaceStrongBorder,
+                shape = cardShape
+            )
+    }
+
+    Column(
+        modifier = upNextModifier
             .padding(start = horizontalPadding, end = horizontalPadding, top = 6.dp, bottom = 8.dp)
             .navigationBarsPadding(),
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1094,7 +1165,7 @@ fun WidgetPreviewScreen(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                     Text("Home Screen Widgets", style = font.style(19f, FontWeight.Bold, palette.textPrimary))
-                    Text("Liquid Glass & Winamp Classic", style = font.style(12f, FontWeight.Normal, palette.textMuted))
+                    Text("${state.appSkin.title} & Winamp Classic", style = font.style(12f, FontWeight.Normal, palette.textMuted))
                 }
                 GlassPill(onClick = { viewModel.navigate(AppScreen.SETTINGS) }, padding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
                     Text("Back to App", style = font.style(11.5f, FontWeight.Medium, palette.textPrimary))

@@ -78,7 +78,10 @@ enum class AppSkin(
 ) {
     LIQUID_SHELL("Liquid Shell", "Floating dock & full touch glass"),
     CLASSIC_IPOD("Classic iPod", "Metallic bezel & Click Wheel UI"),
-    WINAMP_CLASSIC("Winamp Classic", "2.91 3-window rack, 10-band EQ & terminal playlist")
+    WINAMP_CLASSIC("Winamp Classic", "2.91 3-window rack, 10-band EQ & terminal playlist"),
+    APPLE_MUSIC("Apple Music", "Crimson iOS UI, frosted bars & rounded cards"),
+    VLC_PLAYER("VLC Media", "Traffic-cone orange Material cards & player"),
+    SONY_ERICSSON("Sony Ericsson", "Brushed titanium Walkman & electric orange")
 }
 
 enum class AppTypography(val badgeLabel: String, val menuLabel: String) {

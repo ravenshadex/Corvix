@@ -524,7 +524,7 @@ private fun OnboardingSkinAndAccessPage(
             )
         }
 
-        // Interactive 3-Skin Picker
+        // Interactive 6-Skin Picker
         Column(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxWidth()
@@ -535,6 +535,27 @@ private fun OnboardingSkinAndAccessPage(
                 description = "Translucent dark glass, adaptive album orbs & floating capsule dock.",
                 selected = selectedSkin == AppSkin.LIQUID_SHELL,
                 onClick = { onSelectSkin(AppSkin.LIQUID_SHELL) }
+            )
+            SkinOptionCard(
+                skin = AppSkin.APPLE_MUSIC,
+                badge = "APPLE",
+                description = "Crimson accents, frosted iOS cards, clean hairline rows & bold typography.",
+                selected = selectedSkin == AppSkin.APPLE_MUSIC,
+                onClick = { onSelectSkin(AppSkin.APPLE_MUSIC) }
+            )
+            SkinOptionCard(
+                skin = AppSkin.VLC_PLAYER,
+                badge = "VLC",
+                description = "Cone orange highlights, crisp Material dark cards & orange progress controls.",
+                selected = selectedSkin == AppSkin.VLC_PLAYER,
+                onClick = { onSelectSkin(AppSkin.VLC_PLAYER) }
+            )
+            SkinOptionCard(
+                skin = AppSkin.SONY_ERICSSON,
+                badge = "WALKMAN",
+                description = "Brushed gunmetal metallic UI, Walkman orange LEDs & hardware bevels.",
+                selected = selectedSkin == AppSkin.SONY_ERICSSON,
+                onClick = { onSelectSkin(AppSkin.SONY_ERICSSON) }
             )
             SkinOptionCard(
                 skin = AppSkin.CLASSIC_IPOD,
@@ -828,6 +849,105 @@ private fun SkinMiniThumbnail(skin: AppSkin) {
                     drawRect(Color(0xFF00E800), Offset(3f, 41f), Size(size.width * 0.72f, 2.5f))
                     drawRect(Color.White, Offset(3f, 47f), Size(size.width * 0.56f, 2.5f))
                     drawRect(Color(0xFF00E800), Offset(3f, 53f), Size(size.width * 0.65f, 2.5f))
+                }
+            }
+        }
+
+        AppSkin.APPLE_MUSIC -> {
+            Box(
+                modifier = Modifier
+                    .size(width = 48.dp, height = 64.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF1F1116), Color(0xFF0A0A0D))))
+                    .border(1.dp, Color(0xFFFA243C).copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                    .padding(6.dp)
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawRoundRect(
+                        brush = Brush.linearGradient(listOf(Color(0xFFFA243C), Color(0xFFFF375F))),
+                        topLeft = Offset(size.width * 0.14f, size.height * 0.08f),
+                        size = Size(size.width * 0.72f, size.height * 0.44f),
+                        cornerRadius = CornerRadius(6f, 6f)
+                    )
+                    drawRoundRect(
+                        color = Color.White.copy(alpha = 0.25f),
+                        topLeft = Offset(0f, size.height * 0.64f),
+                        size = Size(size.width, 3f),
+                        cornerRadius = CornerRadius(3f, 3f)
+                    )
+                    drawRoundRect(
+                        color = Color(0xFFFA243C),
+                        topLeft = Offset(0f, size.height * 0.64f),
+                        size = Size(size.width * 0.55f, 3f),
+                        cornerRadius = CornerRadius(3f, 3f)
+                    )
+                    drawRoundRect(
+                        color = Color.White.copy(alpha = 0.14f),
+                        topLeft = Offset(0f, size.height * 0.78f),
+                        size = Size(size.width, size.height * 0.20f),
+                        cornerRadius = CornerRadius(8f, 8f)
+                    )
+                }
+            }
+        }
+
+        AppSkin.VLC_PLAYER -> {
+            Box(
+                modifier = Modifier
+                    .size(width = 48.dp, height = 64.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xFF121212))
+                    .border(1.dp, Color(0xFFFF8800).copy(alpha = 0.65f), RoundedCornerShape(8.dp))
+                    .padding(6.dp)
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawRoundRect(
+                        color = Color(0xFF1E1E1E),
+                        topLeft = Offset.Zero,
+                        size = Size(size.width, size.height * 0.46f),
+                        cornerRadius = CornerRadius(5f, 5f)
+                    )
+                    drawCircle(
+                        color = Color(0xFFFF8800),
+                        radius = size.width * 0.24f,
+                        center = Offset(size.width * 0.5f, size.height * 0.23f)
+                    )
+                    drawRect(
+                        color = Color.White.copy(alpha = 0.85f),
+                        topLeft = Offset(size.width * 0.34f, size.height * 0.21f),
+                        size = Size(size.width * 0.32f, 3f)
+                    )
+                    drawRect(
+                        color = Color(0xFFFF8800),
+                        topLeft = Offset(0f, size.height * 0.60f),
+                        size = Size(size.width * 0.65f, 3f)
+                    )
+                    drawCircle(
+                        color = Color(0xFFFF8800),
+                        radius = size.width * 0.20f,
+                        center = Offset(size.width * 0.5f, size.height * 0.84f)
+                    )
+                }
+            }
+        }
+
+        AppSkin.SONY_ERICSSON -> {
+            Box(
+                modifier = Modifier
+                    .size(width = 48.dp, height = 64.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF2D3342), Color(0xFF181B22))))
+                    .border(1.dp, Color(0xFFFF6A00).copy(alpha = 0.7f), RoundedCornerShape(7.dp))
+                    .padding(5.dp)
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawRect(Color(0xFF111319), Offset.Zero, Size(size.width, size.height * 0.40f))
+                    drawRect(Color(0xFFFF6A00), Offset(2f, 4f), Size(3f, size.height * 0.30f))
+                    drawRect(Color.White.copy(alpha = 0.8f), Offset(8f, 6f), Size(size.width * 0.6f, 3f))
+                    val c = Offset(size.width * 0.5f, size.height * 0.72f)
+                    drawCircle(Color(0xFF333947), radius = size.width * 0.36f, center = c)
+                    drawCircle(Color(0xFFFF6A00), radius = size.width * 0.36f, center = c, style = Stroke(1.8f))
+                    drawCircle(Color(0xFFFF6A00), radius = size.width * 0.14f, center = c)
                 }
             }
         }

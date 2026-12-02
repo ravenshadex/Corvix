@@ -1,5 +1,12 @@
 # Corvix Changelog
 
+## v1.0.7 (Build 8)
+### Theme Reactivity, Playback Order, Audio Stability & Compact Mini-Player
+- **Theme-Reactive `Shuffle All` & Song Rows:** Updated `GlassPill(active = true)` and `smokedCrystalBrush` (`LiquidGlass.kt`, `GlassComponents.kt`, `LibraryAndIpodScreens.kt`) so `Shuffle All`, active controls, and song row surfaces visibly adapt across all 9 `GlassThemePreset` styles in Dark, AMOLED, and Light tones.
+- **Sequential `Up Next` Order on Normal Play:** Synced `tracks` with `librarySortOrder` (`Date Added`, `Title A–Z`, etc.) on scan and sort changes, persisted `library_sort_order`, and cleared leftover shuffle when starting a track normally from Library or Carousel.
+- **Background & DSP Audio Stability:** Defaulted `ReverbSpace.OFF`, attached `PresetReverb` via auxiliary session `0` (`setAuxEffectInfo`) instead of directly on the media session, tightened `AudioRecordingCallback` to actual mic/call captures, added a short `PARTIAL_WAKE_LOCK` across `STATE_ENDED` track transitions, and guarded player volume on `loadTrack`.
+- **Half-Screen Mini-Player + Shuffle Button:** Resized the floating Mini-Player to `54%` width (`54.dp` height) and added a matching Liquid Glass **Shuffle** button right beside it.
+
 ## v1.0.6 (Build 7)
 ### UI Polish & Cleanups
 - **Creator Signature Card Polish:** Removed the `"PERSONAL SIGNATURE"`, `"· SIGNATURE"`, and `"Serial ..."` labels from `CreatorSignature.kt` for a cleaner Liquid Glass showcase and onboarding footer.

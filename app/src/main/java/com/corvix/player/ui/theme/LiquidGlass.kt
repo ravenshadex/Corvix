@@ -91,13 +91,37 @@ object LiquidGlassTokens {
             )
         }
         if (isAmoled) {
-            return Brush.linearGradient(
-                listOf(
-                    Color.White.copy(alpha = ((if (strong) 0.11f else 0.06f) * contrastBoost).coerceIn(0f, 0.45f)),
-                    Color(0xFF050608).copy(alpha = 0.65f),
-                    Color.White.copy(alpha = ((if (strong) 0.07f else 0.03f) * contrastBoost).coerceIn(0f, 0.35f))
+            val topA = ((if (strong) 0.14f else 0.08f) * contrastBoost).coerceIn(0f, 0.45f)
+            val botA = ((if (strong) 0.12f else 0.06f) * contrastBoost).coerceIn(0f, 0.40f)
+            return when (preset) {
+                GlassThemePreset.FROST -> Brush.linearGradient(
+                    listOf(Color(0xFFBAE6FD).copy(alpha = topA + 0.06f), Color(0xFF050608).copy(alpha = 0.78f), Color.White.copy(alpha = botA))
                 )
-            )
+                GlassThemePreset.MERCURY -> Brush.linearGradient(
+                    listOf(Color(0xFFE2E8F0).copy(alpha = topA + 0.08f), Color(0xFF050608).copy(alpha = 0.78f), Color(0xFF94A3B8).copy(alpha = botA + 0.04f))
+                )
+                GlassThemePreset.AURORA -> Brush.linearGradient(
+                    listOf(Color(0xFF22D3EE).copy(alpha = topA + 0.06f), Color(0xFF050608).copy(alpha = 0.78f), Color(0xFFEC4899).copy(alpha = botA + 0.06f))
+                )
+                GlassThemePreset.PRISM -> Brush.linearGradient(
+                    listOf(Color(0xFF38BDF8).copy(alpha = topA + 0.06f), Color(0xFF050608).copy(alpha = 0.78f), Color(0xFFA855F7).copy(alpha = botA + 0.06f))
+                )
+                GlassThemePreset.SMOKE -> Brush.linearGradient(
+                    listOf(Color(0xFF334155).copy(alpha = topA + 0.08f), Color(0xFF050608).copy(alpha = 0.86f), Color(0xFF1E293B).copy(alpha = botA + 0.06f))
+                )
+                GlassThemePreset.SAKURA -> Brush.linearGradient(
+                    listOf(Color(0xFFFBCFE8).copy(alpha = topA + 0.06f), Color(0xFF050608).copy(alpha = 0.78f), Color(0xFFF472B6).copy(alpha = botA + 0.06f))
+                )
+                GlassThemePreset.VELVET -> Brush.linearGradient(
+                    listOf(Color(0xFF818CF8).copy(alpha = topA + 0.07f), Color(0xFF050608).copy(alpha = 0.78f), Color(0xFFC084FC).copy(alpha = botA + 0.06f))
+                )
+                GlassThemePreset.CYBER -> Brush.linearGradient(
+                    listOf(Color(0xFF00F5D4).copy(alpha = topA + 0.07f), Color(0xFF050608).copy(alpha = 0.78f), Color(0xFFF72585).copy(alpha = botA + 0.07f))
+                )
+                GlassThemePreset.LIQUID -> Brush.linearGradient(
+                    listOf(accent.copy(alpha = topA), Color(0xFF050608).copy(alpha = 0.78f), accentSecondary.copy(alpha = botA))
+                )
+            }
         }
 
         val tl = (((if (strong) 0.18f else 0.13f) + frostBoost * 0.28f) * contrastBoost).coerceIn(0.01f, 0.72f)
@@ -130,7 +154,7 @@ object LiquidGlassTokens {
                 listOf(Color(0xFF00F5D4).copy(alpha = 0.20f), Color(0xFF0F172A).copy(alpha = 0.18f), Color(0xFFF72585).copy(alpha = 0.20f))
             )
             GlassThemePreset.LIQUID -> Brush.linearGradient(
-                listOf(Color.White.copy(alpha = tl), Color.White.copy(alpha = mid), accent.copy(alpha = br * 0.7f))
+                listOf(accent.copy(alpha = (tl * 0.85f).coerceIn(0.08f, 0.32f)), Color.White.copy(alpha = mid + 0.03f), accentSecondary.copy(alpha = (br + 0.08f).coerceIn(0.08f, 0.30f)))
             )
         }
     }

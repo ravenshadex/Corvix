@@ -935,7 +935,7 @@ private fun NowPlayingUpNextCard(
                 UpNextRowItem(
                     item = item,
                     isQueued = item.id in queuedIdsSet,
-                    onClick = { viewModel.playTrackById(item.id) },
+                    onClick = { viewModel.playTrackById(item.id, preserveShuffle = true) },
                     onMove = { delta -> viewModel.moveUpcomingTrack(item.id, delta) }
                 )
             }

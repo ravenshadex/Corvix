@@ -13,10 +13,12 @@ import android.media.audiofx.Virtualizer
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.util.Log
 import android.view.KeyEvent
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
+import androidx.media3.common.AuxEffectInfo
 import androidx.media3.common.C
 import androidx.media3.common.DeviceInfo
 import androidx.media3.common.ForwardingPlayer
@@ -160,22 +162,27 @@ object CorvixDspEngine {
     private var eq10Band: Boolean = false
     private var bassPct: Int = 45
     private var virtPct: Int = 35
-    private var reverbSpace: ReverbSpace = ReverbSpace.ROOM
+    private var reverbSpace: ReverbSpace = ReverbSpace.OFF
+    private var auxReverbAttachedPlayer: ExoPlayer? = null
+
+    @Synchronized
+    fun bindPlayer(exo: ExoPlayer?) {
+        auxReverbAttachedPlayer = exo
+        applyAuxReverbLocked()
+    }
 
     @Synchronized
     fun attachSession(sessionId: Int) {
         if (sessionId <= 0 || sessionId == C.AUDIO_SESSION_ID_UNSET) return
         if (sessionId != attachedSessionId) {
-            release()
+            releaseInsertEffectsLocked()
             attachedSessionId = sessionId
-            runCatching { equalizer = Equalizer(100, sessionId) }
+            runCatching { equalizer = Equalizer(0, sessionId) }
                 .onFailure { Log.w(TAG, "Equalizer init failed: ${it.message}") }
-            runCatching { bassBoost = BassBoost(100, sessionId) }
+            runCatching { bassBoost = BassBoost(0, sessionId) }
                 .onFailure { Log.w(TAG, "BassBoost init failed: ${it.message}") }
-            runCatching { virtualizer = Virtualizer(100, sessionId) }
+            runCatching { virtualizer = Virtualizer(0, sessionId) }
                 .onFailure { Log.w(TAG, "Virtualizer init failed: ${it.message}") }
-            runCatching { reverb = PresetReverb(100, sessionId) }
-                .onFailure { Log.w(TAG, "PresetReverb init failed: ${it.message}") }
         }
         applyLocked()
     }
@@ -234,14 +241,33 @@ object CorvixDspEngine {
             }.onFailure { Log.w(TAG, "Virtualizer apply failed: ${it.message}") }
         }
 
+        applyAuxReverbLocked()
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun applyAuxReverbLocked() {
+        val active = eqEnabled && reverbSpace != ReverbSpace.OFF
+        val exo = auxReverbAttachedPlayer
+        if (!active) {
+            runCatching { reverb?.enabled = false }
+            runCatching { exo?.setAuxEffectInfo(AuxEffectInfo(0, 0f)) }
+            return
+        }
+        if (reverb == null) {
+            runCatching { reverb = PresetReverb(0, 0) }
+                .onFailure { Log.w(TAG, "Aux PresetReverb init failed: ${it.message}") }
+        }
         reverb?.let { rev ->
             runCatching {
-                val active = eqEnabled && reverbSpace != ReverbSpace.OFF
-                rev.enabled = active
-                if (active) {
-                    rev.preset = reverbSpace.presetId
-                }
-            }.onFailure { Log.w(TAG, "Reverb apply failed: ${it.message}") }
+                rev.preset = reverbSpace.presetId
+                rev.enabled = true
+                exo?.setAuxEffectInfo(AuxEffectInfo(rev.id, 0.35f))
+            }.onFailure {
+                Log.w(TAG, "Aux Reverb apply failed: ${it.message}")
+                runCatching { exo?.setAuxEffectInfo(AuxEffectInfo(0, 0f)) }
+                runCatching { rev.release() }
+                reverb = null
+            }
         }
     }
 
@@ -265,17 +291,23 @@ object CorvixDspEngine {
         return raw.coerceIn(-12, 12)
     }
 
-    @Synchronized
-    fun release() {
+    private fun releaseInsertEffectsLocked() {
         runCatching { equalizer?.release() }
         runCatching { bassBoost?.release() }
         runCatching { virtualizer?.release() }
-        runCatching { reverb?.release() }
         equalizer = null
         bassBoost = null
         virtualizer = null
-        reverb = null
         attachedSessionId = 0
+    }
+
+    @Synchronized
+    fun release() {
+        releaseInsertEffectsLocked()
+        runCatching { auxReverbAttachedPlayer?.setAuxEffectInfo(AuxEffectInfo(0, 0f)) }
+        auxReverbAttachedPlayer = null
+        runCatching { reverb?.release() }
+        reverb = null
     }
 }
 
@@ -289,6 +321,25 @@ class CorvixPlaybackService : MediaSessionService() {
     private var serviceErrorCount = 0
     private var audioManager: AudioManager? = null
     private var recordingCallback: AudioManager.AudioRecordingCallback? = null
+    private var transitionWakeLock: PowerManager.WakeLock? = null
+
+    private fun acquireTransitionWakeLock() {
+        runCatching {
+            val wl = transitionWakeLock ?: (getSystemService(Context.POWER_SERVICE) as? PowerManager)
+                ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Corvix::TrackTransition")
+                ?.apply { setReferenceCounted(false) }
+                ?.also { transitionWakeLock = it }
+            wl?.acquire(10_000L)
+        }
+    }
+
+    private fun releaseTransitionWakeLock() {
+        runCatching {
+            if (transitionWakeLock?.isHeld == true) {
+                transitionWakeLock?.release()
+            }
+        }
+    }
 
     private fun dispatchMediaCommand(cmd: CorvixMediaCommand) {
         if (CorvixMediaCommandBus.directHandler != null) {
@@ -365,7 +416,11 @@ class CorvixPlaybackService : MediaSessionService() {
                     val activeMicCapture = configs.orEmpty().any { cfg ->
                         val silenced = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && cfg.isClientSilenced
                         val src = cfg.clientAudioSource
-                        !silenced && src != MediaRecorder.AudioSource.REMOTE_SUBMIX && src != 1999 // HOTWORD
+                        !silenced && (
+                            src == MediaRecorder.AudioSource.MIC ||
+                                src == MediaRecorder.AudioSource.CAMCORDER ||
+                                src == MediaRecorder.AudioSource.VOICE_COMMUNICATION
+                            )
                     }
                     if (activeMicCapture && (exo.isPlaying || exo.playWhenReady)) {
                         Log.i("CorvixPlaybackService", "External audio recording detected; pausing playback")
@@ -377,6 +432,7 @@ class CorvixPlaybackService : MediaSessionService() {
             am.registerAudioRecordingCallback(recCb, mainHandler)
         }
 
+        CorvixDspEngine.bindPlayer(exo)
         exo.addAnalyticsListener(object : AnalyticsListener {
             override fun onAudioSessionIdChanged(eventTime: AnalyticsListener.EventTime, audioSessionId: Int) {
                 CorvixDspEngine.attachSession(audioSessionId)
@@ -387,14 +443,15 @@ class CorvixPlaybackService : MediaSessionService() {
                 when (playbackState) {
                     Player.STATE_READY -> {
                         serviceErrorCount = 0
+                        releaseTransitionWakeLock()
                         CorvixDspEngine.attachSession(exo.audioSessionId)
                     }
                     Player.STATE_ENDED -> {
-                        if (exo.playWhenReady &&
-                            CorvixMediaCommandBus.directHandler == null &&
-                            exo.repeatMode != Player.REPEAT_MODE_ONE
-                        ) {
-                            dispatchMediaCommand(CorvixMediaCommand.NEXT)
+                        if (exo.playWhenReady && exo.repeatMode != Player.REPEAT_MODE_ONE) {
+                            acquireTransitionWakeLock()
+                            if (CorvixMediaCommandBus.directHandler == null) {
+                                dispatchMediaCommand(CorvixMediaCommand.NEXT)
+                            }
                         }
                     }
                 }
@@ -402,6 +459,7 @@ class CorvixPlaybackService : MediaSessionService() {
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) {
+                    releaseTransitionWakeLock()
                     CorvixDspEngine.attachSession(exo.audioSessionId)
                 }
             }
@@ -413,7 +471,10 @@ class CorvixPlaybackService : MediaSessionService() {
                     serviceErrorCount < 3
                 ) {
                     serviceErrorCount += 1
+                    acquireTransitionWakeLock()
                     dispatchMediaCommand(CorvixMediaCommand.NEXT)
+                } else {
+                    releaseTransitionWakeLock()
                 }
             }
         })
@@ -574,6 +635,7 @@ class CorvixPlaybackService : MediaSessionService() {
         }
         recordingCallback = null
         audioManager = null
+        releaseTransitionWakeLock()
         serviceScope.cancel()
         CorvixDspEngine.release()
         mediaSession?.run {

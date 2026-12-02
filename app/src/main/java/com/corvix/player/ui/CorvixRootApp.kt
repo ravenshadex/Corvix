@@ -427,9 +427,11 @@ fun CorvixShellContent(
                         currentScreen = state.currentScreen,
                         currentTrack = track,
                         isPlaying = state.isPlaying,
+                        isShuffle = state.isShuffle,
                         onNavigate = { viewModel.navigate(it) },
                         onTogglePlay = { viewModel.togglePlay() },
                         onNextTrack = { viewModel.nextTrack() },
+                        onToggleShuffle = { viewModel.toggleShuffle() },
                         elapsedSecFlow = viewModel.elapsedSecFlow,
                         modifier = Modifier.align(Alignment.BottomCenter)
                     )

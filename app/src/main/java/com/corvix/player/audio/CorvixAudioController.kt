@@ -230,7 +230,7 @@ class CorvixAudioController(
         pendingAutoPlay = autoPlay
         val ctrl = controller ?: return
         loadJob?.cancel()
-        loadJob = workScope.launch(Dispatchers.Main) {
+        loadJob = workScope.launch(Dispatchers.Main.immediate) {
             val uri = LocalLibraryScanner.ensureShowcaseAudioUri(context, track)
             val meta = MediaMetadata.Builder()
                 .setTitle(track.title)
@@ -244,6 +244,9 @@ class CorvixAudioController(
                 .build()
             activeLoadedTrackId = track.id
             completedTrackId = -1L
+            if (ctrl.volume <= 0.05f) {
+                ctrl.volume = 1f
+            }
             ctrl.playWhenReady = autoPlay
             ctrl.setMediaItem(item, true)
             ctrl.prepare()

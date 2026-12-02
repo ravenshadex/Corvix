@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import com.corvix.player.audio.AlbumArtLoader
 import com.corvix.player.model.AppScreen
 import com.corvix.player.model.ArtStyle
+import com.corvix.player.model.GlassThemePreset
 import com.corvix.player.model.Track
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -263,17 +264,37 @@ fun GlassPill(
     if (!palette.isIpod && !palette.isWinamp) {
         val cfg = LocalLiquidGlassConfig.current
         val fillBrush = if (active) {
-            if (palette.isDark) {
-                val c = cfg.contrastBoost
-                Brush.linearGradient(
-                    listOf(
-                        Color.White.copy(alpha = (0.24f * c).coerceIn(0.08f, 0.50f)),
-                        palette.accent.copy(alpha = (0.26f * c).coerceIn(0.10f, 0.55f)),
-                        Color.White.copy(alpha = (0.14f * c).coerceIn(0.04f, 0.35f))
-                    )
+            val c = cfg.contrastBoost
+            val hi = (0.76f * c).coerceIn(0.45f, 0.94f)
+            val lo = (0.64f * c).coerceIn(0.38f, 0.88f)
+            when (palette.preset) {
+                GlassThemePreset.FROST -> Brush.linearGradient(
+                    listOf(Color(0xFF38BDF8).copy(alpha = hi), Color(0xFF93C5FD).copy(alpha = lo))
                 )
-            } else {
-                palette.activePillBrush
+                GlassThemePreset.MERCURY -> Brush.linearGradient(
+                    listOf(Color(0xFFCBD5E1).copy(alpha = hi), Color(0xFF64748B).copy(alpha = lo))
+                )
+                GlassThemePreset.AURORA -> Brush.linearGradient(
+                    listOf(Color(0xFF06B6D4).copy(alpha = hi), Color(0xFF10B981).copy(alpha = lo), Color(0xFFEC4899).copy(alpha = hi * 0.9f))
+                )
+                GlassThemePreset.PRISM -> Brush.linearGradient(
+                    listOf(Color(0xFF38BDF8).copy(alpha = hi), Color(0xFFA855F7).copy(alpha = lo), Color(0xFFFB7185).copy(alpha = hi * 0.9f))
+                )
+                GlassThemePreset.SMOKE -> Brush.linearGradient(
+                    listOf(Color(0xFF475569).copy(alpha = hi), Color(0xFF1E293B).copy(alpha = lo))
+                )
+                GlassThemePreset.SAKURA -> Brush.linearGradient(
+                    listOf(Color(0xFFF472B6).copy(alpha = hi), Color(0xFFEC4899).copy(alpha = lo))
+                )
+                GlassThemePreset.VELVET -> Brush.linearGradient(
+                    listOf(Color(0xFF6366F1).copy(alpha = hi), Color(0xFF9333EA).copy(alpha = lo))
+                )
+                GlassThemePreset.CYBER -> Brush.linearGradient(
+                    listOf(Color(0xFF00F5D4).copy(alpha = hi), Color(0xFFF72585).copy(alpha = lo))
+                )
+                GlassThemePreset.LIQUID -> Brush.linearGradient(
+                    listOf(palette.accent.copy(alpha = hi), palette.accentSecondary.copy(alpha = lo))
+                )
             }
         } else {
             LiquidGlassTokens.smokedCrystalBrush(
@@ -293,12 +314,12 @@ fun GlassPill(
             rotationDeg = cfg.rimLightRotationDeg,
             preset = palette.preset
         )
-        val tintAlpha = (cfg.colorOpacity * 0.65f).coerceIn(0f, 0.85f)
+        val tintAlpha = if (active) 0f else (cfg.colorOpacity * 0.65f).coerceIn(0f, 0.85f)
         Row(
             modifier = modifier
                 .liquidGlassPressScale(interactionSource)
                 .clip(effectiveShape)
-                .background(if (palette.isDark) LiquidGlassTokens.SmokedObsidian.copy(alpha = tintAlpha) else Color.Transparent, effectiveShape)
+                .background(if (palette.isDark && tintAlpha > 0f) LiquidGlassTokens.SmokedObsidian.copy(alpha = tintAlpha) else Color.Transparent, effectiveShape)
                 .background(fillBrush, effectiveShape)
                 .border(cfg.softRimWidthDp.dp, rimBrush, effectiveShape)
                 .clickable(

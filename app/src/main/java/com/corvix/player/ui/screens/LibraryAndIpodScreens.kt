@@ -1172,6 +1172,10 @@ private fun BoxlessTrackRow(
                 accent = palette.accent,
                 accentSecondary = palette.accentSecondary
             )
+            .then(
+                if (isActive) Modifier.background(palette.rowActiveBrush, RoundedCornerShape(18.dp))
+                else Modifier
+            )
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick

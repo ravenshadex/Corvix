@@ -181,7 +181,7 @@ data class CorvixUiState(
     val shuffledUpcomingIds: List<Long> = emptyList(),
     val repeatMode: RepeatMode = RepeatMode.OFF,
     val speedIndex: Int = 0,
-    val volumePct: Int = 72,
+    val volumePct: Int = 100,
     val gestureHudText: String? = null,
     val libraryView: LibraryView = LibraryView.SONGS,
     val searchQuery: String = "",
@@ -204,7 +204,7 @@ data class CorvixUiState(
     val eq10Band: Boolean = false,
     val activeEqPreset: EqPreset = EqPreset.BASS,
     val eqBandsDb: List<Int> = listOf(4, 2, 0, 3, 2, 3, 1, -1, 2, 4),
-    val reverbSpace: ReverbSpace = ReverbSpace.ROOM,
+    val reverbSpace: ReverbSpace = ReverbSpace.OFF,
     val autoEqProfile: AutoEqProfile = AutoEqProfile.MANUAL,
     val bassBoostPct: Int = 45,
     val virtualizerPct: Int = 35,
@@ -349,6 +349,7 @@ class CorvixViewModel(application: Application) : AndroidViewModel(application) 
         val savedPreset = prefs.getString("theme_preset", null)?.let { runCatching { GlassThemePreset.valueOf(it) }.getOrNull() } ?: GlassThemePreset.LIQUID
         val savedSkin = prefs.getString("app_skin", null)?.let { runCatching { AppSkin.valueOf(it) }.getOrNull() } ?: AppSkin.LIQUID_SHELL
         val savedTypo = prefs.getString("app_typography", null)?.let { runCatching { AppTypography.valueOf(it) }.getOrNull() } ?: AppTypography.SANS
+        val savedSortOrder = prefs.getString("library_sort_order", null)?.let { runCatching { LibrarySortOrder.valueOf(it) }.getOrNull() } ?: LibrarySortOrder.TITLE_AZ
         val savedAdaptive = prefs.getBoolean("adaptive_album_color", true)
         val savedBlur = prefs.getFloat("glass_blur_px", savedPreset.defaultBlur)
         val savedGlassConfig = loadSavedLiquidGlassConfig(savedBlur)
@@ -369,6 +370,7 @@ class CorvixViewModel(application: Application) : AndroidViewModel(application) 
                 themePreset = savedPreset,
                 appSkin = savedSkin,
                 typography = savedTypo,
+                librarySortOrder = savedSortOrder,
                 adaptiveAlbumColor = savedAdaptive,
                 glassBlurPx = savedBlur,
                 liquidGlassConfig = savedGlassConfig,
@@ -435,7 +437,34 @@ class CorvixViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun setLibrarySortOrder(order: LibrarySortOrder) {
-        _uiState.update { it.copy(librarySortOrder = order, sortByLanguage = false) }
+        prefs.edit().putString("library_sort_order", order.name).apply()
+        _uiState.update { st ->
+            val currentId = st.currentTrack.id
+            val sortedTracks = filterAndRankTracks(
+                tracks = st.tracks,
+                query = "",
+                selectedLanguage = TrackLanguage.ALL,
+                librarySortOrder = order,
+                playCounts = st.playCounts
+            )
+            val updatedIdx = if (currentId > 0L) {
+                sortedTracks.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
+            } else {
+                0
+            }
+            val qTracks = sortedTracks.map { it.id }
+            val updatedQueues = st.queues.map { q ->
+                if (q.key == "main") q.copy(trackIds = qTracks) else q
+            }
+            st.copy(
+                librarySortOrder = order,
+                sortByLanguage = false,
+                tracks = sortedTracks,
+                queues = updatedQueues,
+                currentTrackIndex = updatedIdx
+            )
+        }
+        syncServiceQueue()
     }
 
     fun refreshDeviceStorage() {
@@ -490,9 +519,16 @@ class CorvixViewModel(application: Application) : AndroidViewModel(application) 
             val result = LocalLibraryScanner.scanOfflineLibrary(getApplication())
             val savedTrackId = prefs.getLong("last_track_id", -1L)
             _uiState.update { state ->
-                val matchedIdx = if (savedTrackId > 0L) result.tracks.indexOfFirst { it.id == savedTrackId } else -1
-                val safeIdx = if (matchedIdx >= 0) matchedIdx else state.currentTrackIndex.coerceIn(0, (result.tracks.size - 1).coerceAtLeast(0))
-                val qTracks = result.tracks.map { it.id }
+                val orderedTracks = filterAndRankTracks(
+                    tracks = result.tracks,
+                    query = "",
+                    selectedLanguage = TrackLanguage.ALL,
+                    librarySortOrder = state.librarySortOrder,
+                    playCounts = state.playCounts
+                )
+                val matchedIdx = if (savedTrackId > 0L) orderedTracks.indexOfFirst { it.id == savedTrackId } else -1
+                val safeIdx = if (matchedIdx >= 0) matchedIdx else state.currentTrackIndex.coerceIn(0, (orderedTracks.size - 1).coerceAtLeast(0))
+                val qTracks = orderedTracks.map { it.id }
                 val updatedQueues = state.queues.map { q ->
                     if (q.key == "main") q.copy(trackIds = qTracks) else q
                 }
@@ -502,15 +538,15 @@ class CorvixViewModel(application: Application) : AndroidViewModel(application) 
                     "Just now · ${result.totalCount} tracks indexed"
                 }
                 state.copy(
-                    tracks = result.tracks,
+                    tracks = orderedTracks,
                     folders = result.folders,
                     queues = updatedQueues,
                     currentTrackIndex = safeIdx,
                     indexedTrackCount = result.totalCount,
                     scanStatusSub = label,
                     isRescanning = false,
-                    playlists = syncFavoritesPlaylistList(state.playlists, state.likedTrackIds, result.tracks),
-                    recapStats = computeRecapStats(state.playCounts, result.tracks, state.recentTrackIds)
+                    playlists = syncFavoritesPlaylistList(state.playlists, state.likedTrackIds, orderedTracks),
+                    recapStats = computeRecapStats(state.playCounts, orderedTracks, state.recentTrackIds)
                 )
             }
             val updatedState = _uiState.value
@@ -675,6 +711,7 @@ class CorvixViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun playTrackFromCarousel(trackId: Long) {
+        _uiState.update { it.copy(isShuffle = false, shuffledUpcomingIds = emptyList()) }
         val idx = _uiState.value.tracks.indexOfFirst { it.id == trackId }
         if (idx >= 0) playTrack(idx, reorderCarousel = false)
     }
@@ -768,7 +805,10 @@ class CorvixViewModel(application: Application) : AndroidViewModel(application) 
         return AdaptiveGlassPalette(primary = p, secondary = s, orbs = listOf(o0, o1, o2))
     }
 
-    fun playTrackById(trackId: Long) {
+    fun playTrackById(trackId: Long, preserveShuffle: Boolean = false) {
+        if (!preserveShuffle && _uiState.value.isShuffle) {
+            _uiState.update { it.copy(isShuffle = false, shuffledUpcomingIds = emptyList()) }
+        }
         val idx = _uiState.value.tracks.indexOfFirst { it.id == trackId }
         if (idx >= 0) playTrack(idx)
     }

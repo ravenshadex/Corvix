@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -80,9 +82,11 @@ fun FloatingGlassBottomDock(
     currentScreen: AppScreen,
     currentTrack: Track,
     isPlaying: Boolean,
+    isShuffle: Boolean = false,
     onNavigate: (AppScreen) -> Unit,
     onTogglePlay: () -> Unit,
     onNextTrack: () -> Unit,
+    onToggleShuffle: () -> Unit = {},
     modifier: Modifier = Modifier,
     elapsedSecFlow: StateFlow<Int>? = null
 ) {
@@ -116,114 +120,148 @@ fun FloatingGlassBottomDock(
             ),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Floating 24dp Liquid Glass Mini-Player Capsule with integrated bottom progress bar
+        // Compact Half-Screen Floating Liquid Glass Mini-Player + Nearby Shuffle Pill
         if (currentTrack.id != 0L) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    color = if (palette.isDark) Color(0xF00B0E14) else Color(0xF5F4F7FC),
-                    shape = RoundedCornerShape(24.dp)
-                )
-                .liquidGlassSurface(
-                    shape = RoundedCornerShape(24.dp),
-                    isDark = palette.isDark,
-                    isAmoled = palette.isAmoled,
-                    strong = true,
-                    frostBoost = frostBoost,
-                    elevation = 16.dp,
-                    brightRim = true,
-                    preset = palette.preset,
-                    accent = palette.accent,
-                    accentSecondary = palette.accentSecondary
-                )
-                .liquidGlassLens(cornerRadius = 24.dp)
-                .clickable { onNavigate(AppScreen.NOW_PLAYING) }
-        ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.54f)
+                        .height(54.dp)
+                        .background(
+                            color = if (palette.isDark) Color(0xD90B0E14) else Color(0xEDF4F7FC),
+                            shape = RoundedCornerShape(22.dp)
+                        )
+                        .liquidGlassSurface(
+                            shape = RoundedCornerShape(22.dp),
+                            isDark = palette.isDark,
+                            isAmoled = palette.isAmoled,
+                            strong = true,
+                            frostBoost = frostBoost,
+                            elevation = 16.dp,
+                            brightRim = true,
+                            preset = palette.preset,
+                            accent = palette.accent,
+                            accentSecondary = palette.accentSecondary
+                        )
+                        .liquidGlassLens(cornerRadius = 22.dp)
+                        .clickable { onNavigate(AppScreen.NOW_PLAYING) }
                 ) {
-                    ArtworkBox(
-                        artStyle = currentTrack.artStyle,
-                        track = currentTrack,
-                        cornerRadius = 12.dp,
-                        modifier = Modifier.size(metrics.artThumbSize)
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = currentTrack.title,
-                            style = font.style(14f, FontWeight.Bold, palette.textPrimary),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 9.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        ArtworkBox(
+                            artStyle = currentTrack.artStyle,
+                            track = currentTrack,
+                            cornerRadius = 10.dp,
+                            modifier = Modifier.size(36.dp)
                         )
-                        Text(
-                            text = "${currentTrack.artist} · ${currentTrack.shortFormat}",
-                            style = font.style(12f, FontWeight.Normal, palette.textMuted),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(modifier = Modifier.height(5.dp))
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(2.5.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (palette.isDark) Color.White.copy(alpha = 0.16f)
-                                    else Color(0xFF0F172A).copy(alpha = 0.14f)
-                                )
-                        ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = currentTrack.title,
+                                style = font.style(12f, FontWeight.Bold, palette.textPrimary),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = currentTrack.artist,
+                                style = font.style(10f, FontWeight.Normal, palette.textMuted),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(modifier = Modifier.height(3.dp))
                             Box(
                                 modifier = Modifier
-                                    .fillMaxWidth(progressFrac)
-                                    .fillMaxHeight()
+                                    .fillMaxWidth()
+                                    .height(2.dp)
                                     .clip(CircleShape)
                                     .background(
-                                        if (palette.isDark) Color.White.copy(alpha = 0.90f)
-                                        else Color(0xFF0F172A)
+                                        if (palette.isDark) Color.White.copy(alpha = 0.16f)
+                                        else Color(0xFF0F172A).copy(alpha = 0.14f)
                                     )
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(progressFrac)
+                                        .fillMaxHeight()
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (palette.isDark) Color.White.copy(alpha = 0.90f)
+                                            else Color(0xFF0F172A)
+                                        )
+                                )
+                            }
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = "Play or Pause",
+                                tint = palette.textPrimary,
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .clip(CircleShape)
+                                    .clickable { onTogglePlay() }
+                                    .padding(2.dp)
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.FastForward,
+                                contentDescription = "Next track",
+                                tint = palette.textPrimary,
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .clip(CircleShape)
+                                    .clickable { onNextTrack() }
+                                    .padding(2.dp)
                             )
                         }
                     }
                 }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(end = 4.dp)
+                Box(
+                    modifier = Modifier
+                        .height(54.dp)
+                        .background(
+                            color = if (palette.isDark) Color(0xD90B0E14) else Color(0xEDF4F7FC),
+                            shape = RoundedCornerShape(22.dp)
+                        )
                 ) {
-                    Icon(
-                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = "Play or Pause",
-                        tint = palette.textPrimary,
-                        modifier = Modifier
-                            .size(30.dp)
-                            .clip(CircleShape)
-                            .clickable { onTogglePlay() }
-                            .padding(3.dp)
-                    )
-                    Icon(
-                        imageVector = Icons.Rounded.FastForward,
-                        contentDescription = "Next track",
-                        tint = palette.textPrimary,
-                        modifier = Modifier
-                            .size(30.dp)
-                            .clip(CircleShape)
-                            .clickable { onNextTrack() }
-                            .padding(3.dp)
-                    )
+                    GlassPill(
+                        onClick = onToggleShuffle,
+                        active = isShuffle,
+                        shape = RoundedCornerShape(22.dp),
+                        modifier = Modifier.height(54.dp),
+                        padding = PaddingValues(horizontal = 14.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Shuffle,
+                            contentDescription = "Toggle Shuffle",
+                            tint = if (isShuffle) palette.activePillContent else palette.textPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (isShuffle) "Shuffled" else "Shuffle",
+                            style = font.style(
+                                12f,
+                                FontWeight.SemiBold,
+                                if (isShuffle) palette.activePillContent else palette.textPrimary
+                            ),
+                            maxLines = 1
+                        )
+                    }
                 }
             }
-        }
         }
 
         // Translucent 64dp 4-Tab Liquid Glass Dock with Glossy Sliding Lens Pill
@@ -233,7 +271,7 @@ fun FloatingGlassBottomDock(
                 .fillMaxWidth()
                 .height(dockHeight)
                 .background(
-                    color = if (palette.isDark) Color(0xF00B0E14) else Color(0xF5F4F7FC),
+                    color = if (palette.isDark) Color(0xD90B0E14) else Color(0xEDF4F7FC),
                     shape = CircleShape
                 )
                 .liquidGlassSurface(

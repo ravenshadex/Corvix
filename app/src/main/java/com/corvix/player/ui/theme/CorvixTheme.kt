@@ -292,14 +292,14 @@ fun buildCorvixPalette(
     }
 
     if (skin == AppSkin.APPLE_MUSIC) {
-        val amCrimson = Color(0xFFFA243C)
+        val amCrimson = Color(0xFFFA2D48)
         val amRose = Color(0xFFFF375F)
         val amSoftPink = Color(0xFFFF6482)
-        val amDarkBg = if (isAmoled) Color.Black else Color(0xFF0A0A0D)
+        val amDarkBg = Color.Black
         val amLightBg = Color(0xFFF2F2F7)
-        val amCardDark = if (isAmoled) Color(0xFF141417) else Color(0xFF1C1C1E)
+        val amCardDark = Color(0xFF1C1C1E)
         val amCardLight = Color(0xFFFFFFFF)
-        val amBorder = if (isDark) Color(0x2EFFFFFF) else Color(0x1F000000)
+        val amBorder = if (isDark) Color(0xFF2C2C2E) else Color(0x1F000000)
 
         return CorvixPalette(
             isDark = isDark,
@@ -311,63 +311,59 @@ fun buildCorvixPalette(
             accent = amCrimson,
             accentSecondary = amRose,
             orbColors = listOf(amCrimson, amSoftPink, if (adaptiveAlbumColor) trackPrimary else amRose),
-            orbAlpha = if (isDark) 0.14f else 0.08f,
+            orbAlpha = 0f,
             backgroundBrush = if (isDark) {
-                Brush.radialGradient(
-                    colors = listOf(amCrimson.copy(alpha = if (isAmoled) 0.10f else 0.18f), amDarkBg),
-                    center = Offset(500f, 0f),
-                    radius = 1200f
-                )
+                Brush.verticalGradient(listOf(amDarkBg, amDarkBg))
             } else {
                 Brush.verticalGradient(listOf(Color(0xFFFFFFFF), amLightBg))
             },
             viewportBackground = Color.Transparent,
             textPrimary = if (isDark) Color.White else Color(0xFF000000),
-            textMuted = if (isDark) Color(0xFF98989F) else Color(0xFF6E6E73),
-            accentText = amRose,
-            divider = if (isDark) Color(0x26FFFFFF) else Color(0x1F000000),
+            textMuted = if (isDark) Color(0xFF8E8E93) else Color(0xFF6E6E73),
+            accentText = amCrimson,
+            divider = if (isDark) Color(0xFF1C1C1E) else Color(0xFFE5E5EA),
             surfaceBrush = Brush.verticalGradient(
                 listOf(
-                    (if (isDark) amCardDark else amCardLight).copy(alpha = if (isDark) 0.92f else 0.98f),
-                    (if (isDark) Color(0xFF161619) else Color(0xFFFAFAFC)).copy(alpha = if (isDark) 0.90f else 0.96f)
+                    if (isDark) amCardDark else amCardLight,
+                    if (isDark) amCardDark else amCardLight
                 )
             ),
             surfaceBorder = amBorder,
             surfaceBorderWidth = 0.7.dp,
-            surfaceHighlight = if (isDark) Color.White.copy(alpha = 0.12f) else Color.White,
+            surfaceHighlight = if (isDark) Color.White.copy(alpha = 0.08f) else Color.White,
             surfaceStrongBrush = Brush.verticalGradient(
                 listOf(
-                    if (isDark) Color(0xFF232327) else Color.White,
-                    if (isDark) Color(0xFF1A1A1E) else Color(0xFFF9F9FB)
+                    if (isDark) Color(0xFF1C1C1E) else Color.White,
+                    if (isDark) Color(0xFF1C1C1E) else Color(0xFFF9F9FB)
                 )
             ),
             surfaceStrongBorder = amCrimson.copy(alpha = 0.42f),
             pillBrush = Brush.verticalGradient(
-                if (isDark) listOf(Color(0xFF2C2C2E), Color(0xFF242426))
-                else listOf(Color(0xFFE5E5EA), Color(0xFFDDDDE3))
+                if (isDark) listOf(Color(0xFF1C1C1E), Color(0xFF1C1C1E))
+                else listOf(Color(0xFFE5E5EA), Color(0xFFE5E5EA))
             ),
-            pillBorder = if (isDark) Color(0x24FFFFFF) else Color(0x14000000),
-            activePillBrush = Brush.linearGradient(listOf(amCrimson, amRose)),
-            activePillBorder = amSoftPink.copy(alpha = 0.7f),
+            pillBorder = if (isDark) Color(0xFF2C2C2E) else Color(0x14000000),
+            activePillBrush = Brush.linearGradient(listOf(amCrimson, amCrimson)),
+            activePillBorder = amCrimson,
             activePillContent = Color.White,
             rowActiveBrush = Brush.horizontalGradient(
-                listOf(amCrimson.copy(alpha = if (isDark) 0.22f else 0.12f), Color.Transparent)
+                listOf(amCrimson.copy(alpha = if (isDark) 0.14f else 0.10f), Color.Transparent)
             ),
             dockCapsuleBrush = Brush.verticalGradient(
-                if (isDark) listOf(Color(0xF01C1C1F), Color(0xF5111114))
-                else listOf(Color(0xF5FFFFFF), Color(0xF5F4F4F8))
+                if (isDark) listOf(Color(0xE61C1C1E), Color(0xE61C1C1E))
+                else listOf(Color(0xEBFFFFFF), Color(0xEBF4F4F8))
             ),
-            dockCapsuleBorder = if (isDark) Color(0x28FFFFFF) else Color(0x1A000000),
+            dockCapsuleBorder = if (isDark) Color(0xFF2C2C2E) else Color(0x1A000000),
             dockIndicatorBrush = Brush.linearGradient(
                 listOf(amCrimson.copy(alpha = 0.20f), amRose.copy(alpha = 0.14f))
             ),
             dockIndicatorBorder = amCrimson.copy(alpha = 0.45f),
-            dockTabInactive = if (isDark) Color(0xFF8E8E93) else Color(0xFF8E8E93),
+            dockTabInactive = Color(0xFF8E8E93),
             dockTabActive = amCrimson,
             sliderTrack = if (isDark) Color(0x3DFFFFFF) else Color(0x29000000),
             eqBarColor = amCrimson,
-            cornerCard = 16.dp,
-            blurDp = 24.dp
+            cornerCard = 12.dp,
+            blurDp = 0.dp
         )
     }
 
@@ -377,7 +373,7 @@ fun buildCorvixPalette(
         val vlcCanvas = when {
             isAmoled -> Color.Black
             isDark -> Color(0xFF121212)
-            else -> Color(0xFFF4F5F7)
+            else -> Color.White
         }
         val vlcSurface = when {
             isAmoled -> Color(0xFF161616)
@@ -386,10 +382,10 @@ fun buildCorvixPalette(
         }
         val vlcSurfaceElevated = when {
             isAmoled -> Color(0xFF1E1E1E)
-            isDark -> Color(0xFF282828)
-            else -> Color(0xFFFAFAFA)
+            isDark -> Color(0xFF262629)
+            else -> Color(0xFFF8F9FA)
         }
-        val vlcBorder = if (isDark) Color(0x26FFFFFF) else Color(0x1F0F172A)
+        val vlcBorder = if (isDark) Color(0xFF2E2E34) else Color(0xFFE0E0E0)
 
         return CorvixPalette(
             isDark = isDark,
@@ -404,39 +400,42 @@ fun buildCorvixPalette(
             orbAlpha = 0f,
             backgroundBrush = Brush.verticalGradient(listOf(vlcCanvas, vlcCanvas)),
             viewportBackground = Color.Transparent,
-            textPrimary = if (isDark) Color(0xFFF3F4F6) else Color(0xFF111827),
-            textMuted = if (isDark) Color(0xFF9CA3AF) else Color(0xFF4B5563),
-            accentText = if (isDark) vlcOrange else Color(0xFFD97706),
+            textPrimary = if (isDark) Color(0xFFF3F4F6) else Color(0xFF181A1F),
+            textMuted = if (isDark) Color(0xFF9CA3AF) else Color(0xFF5F6368),
+            accentText = vlcOrange,
             divider = vlcBorder,
             surfaceBrush = Brush.verticalGradient(listOf(vlcSurface, vlcSurface)),
             surfaceBorder = vlcBorder,
             surfaceBorderWidth = 1.dp,
             surfaceHighlight = if (isDark) Color.White.copy(alpha = 0.06f) else Color.White,
-            surfaceStrongBrush = Brush.verticalGradient(listOf(vlcSurfaceElevated, vlcSurface)),
-            surfaceStrongBorder = vlcOrange.copy(alpha = 0.55f),
+            surfaceStrongBrush = Brush.verticalGradient(listOf(vlcSurfaceElevated, vlcSurfaceElevated)),
+            surfaceStrongBorder = if (isDark) Color(0xFF3A3A40) else Color(0xFFE0E0E0),
             pillBrush = Brush.verticalGradient(
-                if (isDark) listOf(Color(0xFF2A2A2A), Color(0xFF242424))
-                else listOf(Color(0xFFE5E7EB), Color(0xFFE5E7EB))
+                if (isDark) listOf(Color(0xFF2A2A2E), Color(0xFF2A2A2E))
+                else listOf(Color(0xFFE8EAED), Color(0xFFE8EAED))
             ),
-            pillBorder = vlcBorder,
-            activePillBrush = Brush.linearGradient(listOf(vlcOrange, vlcAmber)),
-            activePillBorder = vlcAmber,
-            activePillContent = Color(0xFF121212),
+            pillBorder = if (isDark) Color(0xFF38383E) else Color(0xFFE0E0E0),
+            activePillBrush = Brush.linearGradient(listOf(vlcOrange, vlcOrange)),
+            activePillBorder = vlcOrange,
+            activePillContent = Color.White,
             rowActiveBrush = Brush.horizontalGradient(
-                listOf(vlcOrange.copy(alpha = if (isDark) 0.22f else 0.16f), Color.Transparent)
+                listOf(
+                    vlcOrange.copy(alpha = if (isDark) 0.16f else 0.09f),
+                    vlcOrange.copy(alpha = if (isDark) 0.06f else 0.04f)
+                )
             ),
             dockCapsuleBrush = Brush.verticalGradient(
-                if (isDark) listOf(Color(0xFF1F1F1F), Color(0xFF181818))
-                else listOf(Color.White, Color(0xFFF3F4F6))
+                if (isDark) listOf(Color(0xFF1A1A1D), Color(0xFF141416))
+                else listOf(Color.White, Color.White)
             ),
-            dockCapsuleBorder = if (isDark) Color(0x33FFFFFF) else Color(0x22000000),
+            dockCapsuleBorder = vlcBorder,
             dockIndicatorBrush = Brush.linearGradient(
                 listOf(vlcOrange.copy(alpha = 0.24f), vlcAmber.copy(alpha = 0.16f))
             ),
-            dockIndicatorBorder = vlcOrange.copy(alpha = 0.65f),
-            dockTabInactive = if (isDark) Color(0xFF9CA3AF) else Color(0xFF4B5563),
-            dockTabActive = if (isDark) vlcOrange else Color(0xFFD97706),
-            sliderTrack = if (isDark) Color(0xFF3A3A3A) else Color(0xFFD1D5DB),
+            dockIndicatorBorder = vlcOrange,
+            dockTabInactive = if (isDark) Color(0xFF9CA3AF) else Color(0xFF5F6368),
+            dockTabActive = vlcOrange,
+            sliderTrack = if (isDark) Color(0xFF3A3A3A) else Color(0xFFE0E0E0),
             eqBarColor = vlcOrange,
             cornerCard = 12.dp,
             blurDp = 0.dp

@@ -21,6 +21,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -58,12 +59,19 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -89,6 +97,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -177,6 +186,7 @@ private sealed interface LibraryRowItem {
 fun LibraryScreen(
     state: CorvixUiState,
     viewModel: CorvixViewModel,
+    searchFocusTrigger: Int = 0,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalCorvixPalette.current
@@ -184,7 +194,11 @@ fun LibraryScreen(
     val metrics = LocalCorvixMetrics.current
     val searchFocusRequester = remember { FocusRequester() }
     val filteredTracks = state.filteredTracks
-    val bottomClearance = if (palette.isIpod) 14.dp else metrics.dockBottomClearance
+    val bottomClearance = when {
+        palette.isIpod -> 14.dp
+        palette.isVlc || palette.isAppleMusic -> 152.dp
+        else -> metrics.dockBottomClearance
+    }
     var sortMenuExpanded by remember { mutableStateOf(false) }
 
     val groupedEntries: List<Pair<String, List<Track>>> = remember(filteredTracks, state.libraryView) {
@@ -319,6 +333,14 @@ fun LibraryScreen(
         }
     }
 
+    LaunchedEffect(searchFocusTrigger) {
+        if (searchFocusTrigger > 0) {
+            listState.animateScrollToItem(1)
+            runCatching { searchFocusRequester.requestFocus() }
+            keyboardController?.show()
+        }
+    }
+
     Box(
         modifier = modifier.fillMaxSize()
     ) {
@@ -330,44 +352,191 @@ fun LibraryScreen(
         ) {
             // Header Row
             item(key = "header", contentType = "lib_header") {
-                val headerIconScale by animateFloatAsState(
-                    targetValue = if (isSearchEngaged) 1.06f else 1.0f,
-                    animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
-                    label = "header_search_scale"
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
+                if (palette.isVlc) {
+                    val vlcOrange = Color(0xFFFF8800)
+                    val vlcDivider = if (palette.isDark) Color(0xFF2E2E34) else Color(0xFFE0E0E0)
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        // Top Bar: Cone + VLC / Audio + Search, History, Sort/Filter, Overflow
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            when {
-                                palette.isAppleMusic -> {
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(palette.accent.copy(alpha = 0.16f))
-                                            .border(0.8.dp, palette.accent.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                                            .padding(horizontal = 7.dp, vertical = 2.dp)
-                                    ) {
-                                        Text("MUSIC", style = font.style(10f, FontWeight.Bold, palette.accent))
-                                    }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                VlcTrafficConeIcon(modifier = Modifier.size(30.dp))
+                                Column {
+                                    Text("VLC", style = font.style(20f, FontWeight.ExtraBold, palette.textPrimary))
+                                    Text("Audio", style = font.style(11.5f, FontWeight.Medium, palette.textMuted))
                                 }
-                                palette.isVlc -> {
-                                    Box(
+                            }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .clickable {
+                                            scope.launch {
+                                                listState.animateScrollToItem(1)
+                                                runCatching { searchFocusRequester.requestFocus() }
+                                                keyboardController?.show()
+                                            }
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Rounded.Search, contentDescription = "Search", tint = palette.textPrimary, modifier = Modifier.size(21.dp))
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .clickable { viewModel.navigate(AppScreen.PROFILE) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Rounded.History, contentDescription = "History", tint = palette.textPrimary, modifier = Modifier.size(21.dp))
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .clickable { viewModel.openSheet(SheetType.SORT_ORDER) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Rounded.FilterList, contentDescription = "Sort and Filter", tint = palette.textPrimary, modifier = Modifier.size(21.dp))
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .clickable { viewModel.navigate(AppScreen.SETTINGS) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Rounded.MoreVert, contentDescription = "More options", tint = palette.textPrimary, modifier = Modifier.size(21.dp))
+                                }
+                            }
+                        }
+
+                        // Horizontal VLC Category Tabs (Artists, Albums, Tracks, Genres, Playlists)
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                val vlcTabs = listOf(
+                                    Triple("Artists", state.libraryView == LibraryView.ARTISTS) { viewModel.setLibraryView(LibraryView.ARTISTS) },
+                                    Triple("Albums", state.libraryView == LibraryView.ALBUMS) { viewModel.setLibraryView(LibraryView.ALBUMS) },
+                                    Triple("Tracks", state.libraryView == LibraryView.SONGS) { viewModel.setLibraryView(LibraryView.SONGS) },
+                                    Triple("Genres", state.libraryView == LibraryView.GENRES) { viewModel.setLibraryView(LibraryView.GENRES) },
+                                    Triple("Playlists", false) { viewModel.navigate(AppScreen.PLAYLISTS) }
+                                )
+                                vlcTabs.forEach { (label, active, onTabClick) ->
+                                    Column(
                                         modifier = Modifier
+                                            .weight(1f)
                                             .clip(RoundedCornerShape(6.dp))
-                                            .background(palette.accent)
-                                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                                            .clickable { onTabClick() },
+                                        horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
-                                        Text("VLC", style = font.style(10f, FontWeight.ExtraBold, Color(0xFF121212)))
+                                        Text(
+                                            text = label,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            style = font.style(
+                                                sizeSp = 13f,
+                                                weight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (active) vlcOrange else palette.textMuted
+                                            ),
+                                            modifier = Modifier.padding(vertical = 8.dp)
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth(0.72f)
+                                                .height(2.5.dp)
+                                                .background(if (active) vlcOrange else Color.Transparent, CircleShape)
+                                        )
                                     }
                                 }
-                                palette.isSonyEricsson -> {
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(1.dp)
+                                    .background(vlcDivider)
+                            )
+                        }
+                    }
+                } else if (palette.isAppleMusic) {
+                    val amBtnBg = if (palette.isDark) Color(0xFF1C1C1E) else Color(0xFFE5E5EA)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Library", style = font.style(28f, FontWeight.Bold, palette.textPrimary))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(amBtnBg)
+                                    .clickable { viewModel.navigate(AppScreen.SETTINGS) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Settings,
+                                    contentDescription = "Settings and skins",
+                                    tint = palette.textMuted,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(amBtnBg)
+                                    .clickable {
+                                        scope.launch {
+                                            listState.animateScrollToItem(1)
+                                            runCatching { searchFocusRequester.requestFocus() }
+                                            keyboardController?.show()
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Search,
+                                    contentDescription = "Search local files",
+                                    tint = if (isSearchEngaged) Color(0xFFFA2D48) else palette.textMuted,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    val headerIconScale by animateFloatAsState(
+                        targetValue = if (isSearchEngaged) 1.06f else 1.0f,
+                        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+                        label = "header_search_scale"
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (palette.isSonyEricsson) {
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(6.dp))
@@ -379,43 +548,39 @@ fun LibraryScreen(
                                         Text("W.", style = font.style(10.5f, FontWeight.ExtraBold, Color.White))
                                     }
                                 }
+                                Text(
+                                    text = if (palette.isSonyEricsson) "Walkman" else "Library",
+                                    style = font.style(26f, FontWeight.Bold, palette.textPrimary)
+                                )
                             }
-                            Text(
-                                text = when {
-                                    palette.isSonyEricsson -> "Walkman"
-                                    palette.isVlc -> "Audio Library"
-                                    else -> "Library"
-                                },
-                                style = font.style(26f, FontWeight.Bold, palette.textPrimary)
+                            Text("${state.indexedTrackCount} tracks · On device", style = font.style(12.5f, FontWeight.Normal, palette.textMuted))
+                        }
+                        GlassPill(
+                            onClick = {
+                                scope.launch {
+                                    listState.animateScrollToItem(1)
+                                    runCatching { searchFocusRequester.requestFocus() }
+                                    keyboardController?.show()
+                                }
+                            },
+                            active = isSearchEngaged,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .scale(headerIconScale),
+                            padding = PaddingValues(0.dp)
+                        ) {
+                            Icon(
+                                Icons.Rounded.Search,
+                                contentDescription = "Search local files",
+                                tint = if (isSearchEngaged) palette.activePillContent else palette.textPrimary,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
-                        Text("${state.indexedTrackCount} tracks · On device", style = font.style(12.5f, FontWeight.Normal, palette.textMuted))
-                    }
-                    GlassPill(
-                        onClick = {
-                            scope.launch {
-                                listState.animateScrollToItem(1)
-                                runCatching { searchFocusRequester.requestFocus() }
-                                keyboardController?.show()
-                            }
-                        },
-                        active = isSearchEngaged,
-                        modifier = Modifier
-                            .size(44.dp)
-                            .scale(headerIconScale),
-                        padding = PaddingValues(0.dp)
-                    ) {
-                        Icon(
-                            Icons.Rounded.Search,
-                            contentDescription = "Search local files",
-                            tint = if (isSearchEngaged) palette.activePillContent else palette.textPrimary,
-                            modifier = Modifier.size(18.dp)
-                        )
                     }
                 }
             }
 
-            // Lively Liquid Glass Search Capsule (48dp height)
+            // Search Capsule (48dp height)
             item(key = "search") {
                 LivelyLibrarySearchBar(
                     query = state.searchQuery,
@@ -437,62 +602,171 @@ fun LibraryScreen(
                 )
             }
 
-            // Quick Action Pills (48dp equal-height Shuffle All & Sort)
+            // Quick Action Pills (Shuffle All & Sort)
             item(key = "actions") {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GlassPill(
-                        onClick = { viewModel.shuffleAll() },
-                        active = true,
-                        modifier = Modifier.weight(1f).height(48.dp),
-                        padding = PaddingValues(horizontal = 14.dp)
+                if (palette.isVlc) {
+                    val vlcChipBg = if (palette.isDark) Color(0xFF2A2A2E) else Color(0xFFE8EAED)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Start,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Rounded.Shuffle, null, tint = palette.activePillContent, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Shuffle All", style = font.style(12.5f, FontWeight.SemiBold, palette.activePillContent))
-                    }
-                    Box(modifier = Modifier.weight(1f)) {
-                        GlassPill(
-                            onClick = { viewModel.openSheet(SheetType.SORT_ORDER) },
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
-                            padding = PaddingValues(horizontal = 14.dp)
+                        Row(
+                            modifier = Modifier
+                                .height(36.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(vlcChipBg)
+                                .clickable { viewModel.openSheet(SheetType.SORT_ORDER) }
+                                .padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            Icon(
+                                Icons.Rounded.Shuffle,
+                                contentDescription = "Shuffle All",
+                                tint = palette.textPrimary,
+                                modifier = Modifier
+                                    .size(16.dp)
+                                    .clickable { viewModel.shuffleAll() }
+                            )
                             Text(
                                 text = "Sort: ${state.librarySortOrder.label}",
-                                style = font.style(12.5f, FontWeight.SemiBold, palette.textPrimary),
+                                style = font.style(12f, FontWeight.SemiBold, palette.textPrimary),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
                             Icon(Icons.Rounded.KeyboardArrowDown, null, tint = palette.textPrimary, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                } else if (palette.isAppleMusic) {
+                    val amBtnBg = if (palette.isDark) Color(0xFF1C1C1E) else Color(0xFFF2F2F7)
+                    val amCrimson = Color(0xFFFA2D48)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(amBtnBg)
+                                .clickable { viewModel.shuffleAll() },
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Rounded.Shuffle, null, tint = amCrimson, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Shuffle", style = font.style(14f, FontWeight.SemiBold, amCrimson))
+                        }
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(amBtnBg)
+                                .clickable { viewModel.openSheet(SheetType.SORT_ORDER) },
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Rounded.SwapVert, null, tint = amCrimson, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Sort", style = font.style(14f, FontWeight.SemiBold, amCrimson))
+                        }
+                    }
+                } else {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GlassPill(
+                            onClick = { viewModel.shuffleAll() },
+                            active = true,
+                            modifier = Modifier.weight(1f).height(48.dp),
+                            padding = PaddingValues(horizontal = 14.dp)
+                        ) {
+                            Icon(Icons.Rounded.Shuffle, null, tint = palette.activePillContent, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Shuffle All", style = font.style(12.5f, FontWeight.SemiBold, palette.activePillContent))
+                        }
+                        Box(modifier = Modifier.weight(1f)) {
+                            GlassPill(
+                                onClick = { viewModel.openSheet(SheetType.SORT_ORDER) },
+                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                                padding = PaddingValues(horizontal = 14.dp)
+                            ) {
+                                Text(
+                                    text = "Sort: ${state.librarySortOrder.label}",
+                                    style = font.style(12.5f, FontWeight.SemiBold, palette.textPrimary),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(Icons.Rounded.KeyboardArrowDown, null, tint = palette.textPrimary, modifier = Modifier.size(16.dp))
+                            }
                         }
                     }
                 }
             }
 
-            // Library Browse View Tabs (34dp height capsules, 8dp spacing)
-            item(key = "tabs") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    LibraryView.entries.filter { it != LibraryView.GENRES }.forEach { view ->
-                        val active = state.libraryView == view
-                        GlassPill(
-                            onClick = { viewModel.setLibraryView(view) },
-                            active = active,
-                            modifier = Modifier.height(34.dp),
-                            padding = PaddingValues(horizontal = 14.dp)
+            // Library Browse View Tabs
+            if (!palette.isVlc) {
+                item(key = "tabs") {
+                    if (palette.isAppleMusic) {
+                        val amChipBg = if (palette.isDark) Color(0xFF1C1C1E) else Color(0xFFE5E5EA)
+                        val amCrimson = Color(0xFFFA2D48)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = view.label,
-                                style = font.style(
-                                    sizeSp = 12f,
-                                    weight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (active) palette.activePillContent else palette.textPrimary
-                                )
+                            val amPills = listOf(
+                                Triple("Songs", state.libraryView == LibraryView.SONGS) { viewModel.setLibraryView(LibraryView.SONGS) },
+                                Triple("Artists", state.libraryView == LibraryView.ARTISTS) { viewModel.setLibraryView(LibraryView.ARTISTS) },
+                                Triple("Albums", state.libraryView == LibraryView.ALBUMS) { viewModel.setLibraryView(LibraryView.ALBUMS) },
+                                Triple("Playlists", false) { viewModel.navigate(AppScreen.PLAYLISTS) }
                             )
+                            amPills.forEach { (label, active, onTabClick) ->
+                                Box(
+                                    modifier = Modifier
+                                        .height(34.dp)
+                                        .clip(CircleShape)
+                                        .background(if (active) amCrimson else amChipBg)
+                                        .clickable { onTabClick() }
+                                        .padding(horizontal = 16.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = font.style(
+                                            sizeSp = 13f,
+                                            weight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                            color = if (active) Color.White else if (palette.isDark) Color(0xFFD1D1D6) else Color(0xFF3C3C43)
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            LibraryView.entries.filter { it != LibraryView.GENRES }.forEach { view ->
+                                val active = state.libraryView == view
+                                GlassPill(
+                                    onClick = { viewModel.setLibraryView(view) },
+                                    active = active,
+                                    modifier = Modifier.height(34.dp),
+                                    padding = PaddingValues(horizontal = 14.dp)
+                                ) {
+                                    Text(
+                                        text = view.label,
+                                        style = font.style(
+                                            sizeSp = 12f,
+                                            weight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                            color = if (active) palette.activePillContent else palette.textPrimary
+                                        )
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -522,9 +796,23 @@ fun LibraryScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val headingTitle = when {
+                        palette.isAppleMusic && isSearching -> "Search Results · ${state.libraryView.heading}"
+                        palette.isAppleMusic -> state.libraryView.heading
+                        isSearching -> "SEARCH RESULTS · ${state.libraryView.heading.uppercase()}"
+                        else -> state.libraryView.heading.uppercase()
+                    }
                     Text(
-                        text = if (isSearching) "SEARCH RESULTS · ${state.libraryView.heading.uppercase()}" else state.libraryView.heading.uppercase(),
-                        style = font.style(11.5f, FontWeight.SemiBold, if (isSearching) palette.accentText else palette.textMuted)
+                        text = headingTitle,
+                        style = font.style(
+                            sizeSp = if (palette.isAppleMusic) 16f else 11.5f,
+                            weight = if (palette.isAppleMusic) FontWeight.Bold else FontWeight.SemiBold,
+                            color = when {
+                                isSearching -> palette.accentText
+                                palette.isAppleMusic -> palette.textPrimary
+                                else -> palette.textMuted
+                            }
+                        )
                     )
                     AnimatedContent(
                         targetState = filteredTracks.size,
@@ -724,164 +1012,193 @@ private fun LivelyLibrarySearchBar(
         }
     }
 
+    @Composable
+    fun SearchBarInnerContent() {
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                if (isActive) {
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .background(
+                                Brush.radialGradient(
+                                    listOf(palette.accent.copy(alpha = 0.28f), Color.Transparent)
+                                ),
+                                CircleShape
+                            )
+                    )
+                }
+                Icon(
+                    Icons.Rounded.Search,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier
+                        .size(16.dp)
+                        .scale(iconScale)
+                )
+            }
+
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (query.isEmpty()) {
+                    val activeHint = when {
+                        palette.isVlc -> "Search songs, artists, albums..."
+                        palette.isAppleMusic -> "Try artist + title together..."
+                        isFocused -> "Type title, artist, album, format..."
+                        else -> hints[hintIndex]
+                    }
+                    AnimatedContent(
+                        targetState = activeHint,
+                        transitionSpec = {
+                            (slideInVertically { it / 2 } + fadeIn(tween(220)))
+                                .togetherWith(slideOutVertically { -it / 2 } + fadeOut(tween(180)))
+                        },
+                        label = "search_hint_cycle"
+                    ) { labelText ->
+                        Text(
+                            text = labelText,
+                            style = font.style(12.5f, FontWeight.Normal, palette.textMuted),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                BasicTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    singleLine = true,
+                    textStyle = font.style(12.5f, FontWeight.Medium, palette.textPrimary),
+                    cursorBrush = SolidColor(palette.accent),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { onSubmitSearch() }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester)
+                        .onFocusChanged { onFocusChanged(it.isFocused) }
+                )
+            }
+
+            AnimatedVisibility(
+                visible = query.isNotEmpty(),
+                enter = scaleIn(
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+                ) + fadeIn(tween(180)),
+                exit = scaleOut(tween(140)) + fadeOut(tween(120))
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(palette.accent.copy(alpha = 0.16f))
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    ) {
+                        AnimatedContent(
+                            targetState = resultCount,
+                            transitionSpec = {
+                                (slideInVertically { -it / 2 } + fadeIn(tween(150)))
+                                    .togetherWith(slideOutVertically { it / 2 } + fadeOut(tween(120)))
+                            },
+                            label = "search_badge_count"
+                        ) { count ->
+                            Text(
+                                text = "$count",
+                                style = font.style(10.5f, FontWeight.Bold, palette.accentText, mono = true)
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (palette.isDark) Color.White.copy(alpha = 0.14f)
+                                else Color(0xFF0F172A).copy(alpha = 0.08f)
+                            )
+                            .clickable(onClick = onClear),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Rounded.Close,
+                            contentDescription = "Clear search",
+                            tint = palette.textPrimary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    val searchContainerCorner = if (palette.isAppleMusic) 10.dp else 999.dp
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .scale(containerScale)
-            .clip(RoundedCornerShape(999.dp))
+            .clip(RoundedCornerShape(searchContainerCorner))
             .then(
                 if (borderColor.alpha > 0.01f) {
-                    Modifier.border(1.2.dp, borderColor, RoundedCornerShape(999.dp))
+                    Modifier.border(1.2.dp, borderColor, RoundedCornerShape(searchContainerCorner))
                 } else {
                     Modifier
                 }
             )
     ) {
-        GlassSurface(
-            cornerRadius = 999.dp,
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .then(
-                    if (isActive && shimmerProgress >= -0.35f) {
-                        Modifier.drawWithContent {
-                            drawContent()
-                            val x = shimmerProgress * size.width
-                            drawRect(
-                                brush = Brush.linearGradient(
-                                    colors = listOf(
-                                        Color.Transparent,
-                                        palette.accent.copy(alpha = 0.14f),
-                                        Color.White.copy(alpha = 0.12f),
-                                        Color.Transparent
-                                    ),
-                                    start = Offset(x - size.height * 1.4f, 0f),
-                                    end = Offset(x + size.height * 1.4f, size.height)
-                                )
-                            )
-                        }
-                    } else {
-                        Modifier
-                    }
-                )
-        ) {
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+        if (palette.isVlc || palette.isAppleMusic) {
+            val flatSearchBg = when {
+                palette.isAppleMusic -> if (palette.isDark) Color(0xFF1C1C1E) else Color(0xFFF2F2F7)
+                palette.isDark -> Color(0xFF232326)
+                else -> Color(0xFFF1F3F4)
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(if (palette.isAppleMusic) 44.dp else 48.dp)
+                    .clip(RoundedCornerShape(searchContainerCorner))
+                    .background(flatSearchBg)
+                    .padding(horizontal = 14.dp)
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    if (isActive) {
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .background(
-                                    Brush.radialGradient(
-                                        listOf(palette.accent.copy(alpha = 0.28f), Color.Transparent)
-                                    ),
-                                    CircleShape
-                                )
-                        )
-                    }
-                    Icon(
-                        Icons.Rounded.Search,
-                        contentDescription = null,
-                        tint = iconTint,
-                        modifier = Modifier
-                            .size(16.dp)
-                            .scale(iconScale)
-                    )
-                }
-
-                Box(
-                    modifier = Modifier.weight(1f),
-                    contentAlignment = Alignment.CenterStart
-                ) {
-                    if (query.isEmpty()) {
-                        val activeHint = if (isFocused) "Type title, artist, album, format..." else hints[hintIndex]
-                        AnimatedContent(
-                            targetState = activeHint,
-                            transitionSpec = {
-                                (slideInVertically { it / 2 } + fadeIn(tween(220)))
-                                    .togetherWith(slideOutVertically { -it / 2 } + fadeOut(tween(180)))
-                            },
-                            label = "search_hint_cycle"
-                        ) { labelText ->
-                            Text(
-                                text = labelText,
-                                style = font.style(12.5f, FontWeight.Normal, palette.textMuted),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                    BasicTextField(
-                        value = query,
-                        onValueChange = onQueryChange,
-                        singleLine = true,
-                        textStyle = font.style(12.5f, FontWeight.Medium, palette.textPrimary),
-                        cursorBrush = SolidColor(palette.accent),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { onSubmitSearch() }),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .focusRequester(focusRequester)
-                            .onFocusChanged { onFocusChanged(it.isFocused) }
-                    )
-                }
-
-                AnimatedVisibility(
-                    visible = query.isNotEmpty(),
-                    enter = scaleIn(
-                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
-                    ) + fadeIn(tween(180)),
-                    exit = scaleOut(tween(140)) + fadeOut(tween(120))
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(palette.accent.copy(alpha = 0.16f))
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
-                        ) {
-                            AnimatedContent(
-                                targetState = resultCount,
-                                transitionSpec = {
-                                    (slideInVertically { -it / 2 } + fadeIn(tween(150)))
-                                        .togetherWith(slideOutVertically { it / 2 } + fadeOut(tween(120)))
-                                },
-                                label = "search_badge_count"
-                            ) { count ->
-                                Text(
-                                    text = "$count",
-                                    style = font.style(10.5f, FontWeight.Bold, palette.accentText, mono = true)
+                SearchBarInnerContent()
+            }
+        } else {
+            GlassSurface(
+                cornerRadius = 999.dp,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .then(
+                        if (isActive && shimmerProgress >= -0.35f) {
+                            Modifier.drawWithContent {
+                                drawContent()
+                                val x = shimmerProgress * size.width
+                                drawRect(
+                                    brush = Brush.linearGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            palette.accent.copy(alpha = 0.14f),
+                                            Color.White.copy(alpha = 0.12f),
+                                            Color.Transparent
+                                        ),
+                                        start = Offset(x - size.height * 1.4f, 0f),
+                                        end = Offset(x + size.height * 1.4f, size.height)
+                                    )
                                 )
                             }
+                        } else {
+                            Modifier
                         }
-                        Box(
-                            modifier = Modifier
-                                .size(26.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (palette.isDark) Color.White.copy(alpha = 0.14f)
-                                    else Color(0xFF0F172A).copy(alpha = 0.08f)
-                                )
-                                .clickable(onClick = onClear),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Rounded.Close,
-                                contentDescription = "Clear search",
-                                tint = palette.textPrimary,
-                                modifier = Modifier.size(14.dp)
-                            )
-                        }
-                    }
-                }
+                    )
+            ) {
+                SearchBarInnerContent()
             }
         }
     }
@@ -970,10 +1287,28 @@ private fun RecentlyPlayedCoverflow(
     val activeIdx = pagerState.currentPage % count
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            text = "RECENTLY PLAYED",
-            style = font.style(11.5f, FontWeight.SemiBold, palette.textMuted)
-        )
+        if (palette.isAppleMusic) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = "Recently Played",
+                    style = font.style(17f, FontWeight.Bold, palette.textPrimary)
+                )
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = palette.textMuted,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        } else {
+            Text(
+                text = "RECENTLY PLAYED",
+                style = font.style(11.5f, FontWeight.SemiBold, palette.textMuted)
+            )
+        }
 
         BoxWithConstraints(
             modifier = Modifier.fillMaxWidth(),
@@ -982,21 +1317,23 @@ private fun RecentlyPlayedCoverflow(
             val cardSize = (maxWidth * 0.44f).coerceIn(142.dp, 188.dp)
             val sidePad = ((maxWidth - cardSize) / 2f).coerceAtLeast(60.dp)
 
-            // Ambient glass glow behind center card
-            Box(
-                modifier = Modifier
-                    .size(cardSize * 1.25f)
-                    .background(
-                        Brush.radialGradient(
-                            listOf(
-                                palette.accent.copy(alpha = if (palette.isDark) 0.28f else 0.16f),
-                                palette.accentSecondary.copy(alpha = 0.08f),
-                                Color.Transparent
-                            )
-                        ),
-                        CircleShape
-                    )
-            )
+            // Ambient glass glow behind center card (Liquid Shell only)
+            if (palette.isLiquidShell) {
+                Box(
+                    modifier = Modifier
+                        .size(cardSize * 1.25f)
+                        .background(
+                            Brush.radialGradient(
+                                listOf(
+                                    palette.accent.copy(alpha = if (palette.isDark) 0.28f else 0.16f),
+                                    palette.accentSecondary.copy(alpha = 0.08f),
+                                    Color.Transparent
+                                )
+                            ),
+                            CircleShape
+                        )
+                )
+            }
 
             HorizontalPager(
                 state = pagerState,
@@ -1012,6 +1349,7 @@ private fun RecentlyPlayedCoverflow(
                 val cardAlpha = lerp(1.0f, 0.56f, absOffset.coerceIn(0f, 1.5f))
                 val tiltDeg = (-rawOffset * 26f).coerceIn(-36f, 36f)
                 val isCenter = absOffset < 0.35f
+                val cardCorner = if (palette.isAppleMusic || palette.isVlc) 12.dp else 24.dp
 
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -1025,15 +1363,16 @@ private fun RecentlyPlayedCoverflow(
                             cameraDistance = 12f * density
                         }
                 ) {
-                    // Main Album Card inside Liquid Glass Bezel (24dp radius)
+                    // Main Album Card inside Bezel
                     Box(
                         modifier = Modifier
                             .size(cardSize)
-                            .clip(RoundedCornerShape(24.dp))
+                            .clip(RoundedCornerShape(cardCorner))
                             .border(
-                                width = if (isCenter) 1.5.dp else 1.dp,
-                                color = if (isCenter) Color.White.copy(alpha = 0.55f) else palette.surfaceBorder,
-                                shape = RoundedCornerShape(24.dp)
+                                width = if (isCenter && !palette.isAppleMusic) 1.5.dp else 0.8.dp,
+                                color = if (palette.isAppleMusic) Color.White.copy(alpha = 0.12f)
+                                else if (isCenter) Color.White.copy(alpha = 0.55f) else palette.surfaceBorder,
+                                shape = RoundedCornerShape(cardCorner)
                             )
                             .combinedClickable(
                                 onClick = {
@@ -1051,7 +1390,7 @@ private fun RecentlyPlayedCoverflow(
                             artStyle = track.artStyle,
                             track = track,
                             highRes = isCenter,
-                            cornerRadius = 24.dp,
+                            cornerRadius = cardCorner,
                             showPlayIcon = false,
                             showBorder = false,
                             modifier = Modifier.fillMaxSize()
@@ -1154,26 +1493,37 @@ private fun RecentlyPlayedCoverflow(
             }
         }
 
-        // Carousel indicator dots (18x5dp active pill + 5dp translucent glass dots)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            tracks.forEachIndexed { idx, _ ->
-                val selected = idx == activeIdx
-                Box(
-                    modifier = Modifier
-                        .padding(horizontal = 3.dp)
-                        .width(if (selected) 18.dp else 5.dp)
-                        .height(5.dp)
-                        .clip(CircleShape)
-                        .background(if (selected) Color.White else Color.White.copy(alpha = 0.25f))
-                        .clickable {
-                            val delta = idx - activeIdx
-                            scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + delta) }
-                        }
-                )
+        // Carousel indicator dots
+        if (!palette.isVlc) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val dotCount = if (palette.isAppleMusic) tracks.size.coerceAtMost(5) else tracks.size
+                val activeDot = if (palette.isAppleMusic && dotCount > 0) activeIdx % dotCount else activeIdx
+                repeat(dotCount) { idx ->
+                    val selected = idx == activeDot
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = if (palette.isAppleMusic) 4.dp else 3.dp)
+                            .width(if (palette.isAppleMusic) 6.dp else if (selected) 18.dp else 5.dp)
+                            .height(if (palette.isAppleMusic) 6.dp else 5.dp)
+                            .clip(CircleShape)
+                            .background(
+                                when {
+                                    palette.isAppleMusic && selected -> palette.textPrimary
+                                    palette.isAppleMusic -> if (palette.isDark) Color(0xFF3A3A3C) else Color(0xFFC7C7CC)
+                                    selected -> Color.White
+                                    else -> Color.White.copy(alpha = 0.25f)
+                                }
+                            )
+                            .clickable {
+                                val delta = idx - activeDot
+                                scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + delta) }
+                            }
+                    )
+                }
             }
         }
     }
@@ -1235,10 +1585,20 @@ private fun BoxlessTrackRow(
                 onLongClick = onLongClick
             )
             .padding(horizontal = 10.dp, vertical = 10.dp)
+    } else if (palette.isAppleMusic) {
+        modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
+            .padding(horizontal = 2.dp, vertical = 9.dp)
     } else {
         val activeBorder = when {
-            isActive && (palette.isSonyEricsson || palette.isVlc || palette.isAppleMusic) -> palette.accent.copy(alpha = 0.55f)
-            else -> palette.surfaceBorder.copy(alpha = if (palette.isAppleMusic) 0.35f else 0.75f)
+            isActive && palette.isVlc -> Color(0xFFFF8800)
+            isActive && palette.isSonyEricsson -> palette.accent.copy(alpha = 0.55f)
+            palette.isVlc -> palette.surfaceBorder
+            else -> palette.surfaceBorder.copy(alpha = 0.75f)
         }
         val bgBrush = when {
             useActiveBg -> rowBg
@@ -1251,7 +1611,7 @@ private fun BoxlessTrackRow(
             .background(bgBrush, rowShape)
             .then(
                 if (!palette.isIpod && !palette.isWinamp && (isActive || palette.isSonyEricsson || palette.isVlc)) {
-                    Modifier.border(0.8.dp, activeBorder, rowShape)
+                    Modifier.border(if (palette.isVlc) 1.dp else 0.8.dp, activeBorder, rowShape)
                 } else {
                     Modifier
                 }
@@ -1260,91 +1620,204 @@ private fun BoxlessTrackRow(
                 onClick = onClick,
                 onLongClick = onLongClick
             )
-            .padding(horizontal = 10.dp, vertical = if (palette.isAppleMusic) 8.dp else 9.dp)
+            .padding(horizontal = 10.dp, vertical = 9.dp)
     }
 
-    Row(
-        modifier = rowModifier,
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = rowModifier,
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if ((palette.isSonyEricsson || palette.isVlc) && isActive) {
-                Box(
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (palette.isSonyEricsson && isActive) {
+                    Box(
+                        modifier = Modifier
+                            .width(3.dp)
+                            .height(34.dp)
+                            .clip(CircleShape)
+                            .background(palette.accent)
+                    )
+                }
+                if (palette.isAppleMusic && isActive) {
+                    Box(
+                        modifier = Modifier.width(26.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        PlayingEqBars(
+                            isPlaying = isPlaying,
+                            barColor = Color(0xFFFA2D48)
+                        )
+                    }
+                } else {
+                    Text(
+                        text = trackNumber.toString(),
+                        style = font.style(11.5f, FontWeight.SemiBold, if (isActive) palette.accentText else palette.textMuted, mono = !palette.isAppleMusic),
+                        modifier = Modifier.width(26.dp)
+                    )
+                }
+                ArtworkBox(
+                    artStyle = track.artStyle,
+                    track = track,
+                    cornerRadius = when {
+                        palette.isSonyEricsson -> 6.dp
+                        palette.isVlc || palette.isAppleMusic -> 8.dp
+                        else -> 12.dp
+                    },
+                    showBorder = !palette.isAppleMusic,
                     modifier = Modifier
-                        .width(3.dp)
-                        .height(34.dp)
-                        .clip(CircleShape)
-                        .background(palette.accent)
-                )
-            }
-            Text(
-                text = trackNumber.toString(),
-                style = font.style(11.5f, FontWeight.SemiBold, if (isActive) palette.accentText else palette.textMuted, mono = true),
-                modifier = Modifier.width(26.dp)
-            )
-            ArtworkBox(
-                artStyle = track.artStyle,
-                track = track,
-                cornerRadius = when {
-                    palette.isSonyEricsson -> 6.dp
-                    palette.isVlc -> 8.dp
-                    palette.isAppleMusic -> 8.dp
-                    else -> 12.dp
-                },
-                modifier = Modifier
-                    .size(48.dp)
-                    .border(
-                        0.8.dp,
-                        if (isActive && !palette.isLiquidShell) palette.accent.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.25f),
-                        RoundedCornerShape(
-                            when {
-                                palette.isSonyEricsson -> 6.dp
-                                palette.isVlc || palette.isAppleMusic -> 8.dp
-                                else -> 12.dp
+                        .size(48.dp)
+                        .then(
+                            if (palette.isAppleMusic) {
+                                Modifier
+                            } else {
+                                Modifier.border(
+                                    0.8.dp,
+                                    if (isActive && !palette.isLiquidShell) palette.accent.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.25f),
+                                    RoundedCornerShape(
+                                        when {
+                                            palette.isSonyEricsson -> 6.dp
+                                            palette.isVlc -> 8.dp
+                                            else -> 12.dp
+                                        }
+                                    )
+                                )
                             }
                         )
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = track.title,
+                        style = font.style(
+                            sizeSp = if (palette.isAppleMusic) 14f else 13.5f,
+                            weight = FontWeight.SemiBold,
+                            color = titleColor
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = track.title,
-                    style = font.style(13.5f, FontWeight.SemiBold, titleColor),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "${track.artist} · ${track.shortFormat}",
-                    style = font.style(12f, FontWeight.Normal, subColor),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                    Text(
+                        text = if (palette.isAppleMusic) track.artist else "${track.artist} · ${track.shortFormat}",
+                        style = font.style(12f, FontWeight.Normal, subColor),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
-        }
 
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 6.dp)
-        ) {
-            if (isActive) {
-                PlayingEqBars(
-                    isPlaying = isPlaying,
-                    barColor = if (palette.isIpod) Color.White else palette.eqBarColor
-                )
-            }
-            if (!metrics.isCompactWidth) {
-                GlassPill(
-                    onClick = onClick,
-                    padding = PaddingValues(horizontal = 7.dp, vertical = 3.dp)
-                ) {
-                    Text(track.shortFormat, style = font.style(9.5f, FontWeight.SemiBold, palette.textPrimary, mono = true))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(start = 6.dp)
+            ) {
+                if (isActive && !palette.isAppleMusic) {
+                    PlayingEqBars(
+                        isPlaying = isPlaying,
+                        barColor = if (palette.isIpod) Color.White else palette.eqBarColor
+                    )
+                }
+                when {
+                    palette.isAppleMusic -> {
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .clickable { onLongClick() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.MoreHoriz,
+                                contentDescription = "Track options",
+                                tint = palette.textMuted,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    palette.isVlc -> {
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .clickable { onLongClick() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.MoreVert,
+                                contentDescription = "Track options",
+                                tint = palette.textMuted,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    !metrics.isCompactWidth -> {
+                        GlassPill(
+                            onClick = onClick,
+                            padding = PaddingValues(horizontal = 7.dp, vertical = 3.dp)
+                        ) {
+                            Text(track.shortFormat, style = font.style(9.5f, FontWeight.SemiBold, palette.textPrimary, mono = true))
+                        }
+                    }
                 }
             }
         }
+        if (palette.isAppleMusic) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 36.dp)
+                    .height(0.75.dp)
+                    .background(palette.divider)
+            )
+        }
+    }
+}
+
+@Composable
+private fun VlcTrafficConeIcon(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val orange = Color(0xFFFF8800)
+        val darkOrange = Color(0xFFE67300)
+        // Base platform
+        val basePath = Path().apply {
+            moveTo(w * 0.08f, h * 0.88f)
+            lineTo(w * 0.92f, h * 0.88f)
+            lineTo(w * 0.96f, h * 0.96f)
+            lineTo(w * 0.04f, h * 0.96f)
+            close()
+        }
+        drawPath(basePath, darkOrange)
+        // Cone body
+        val conePath = Path().apply {
+            moveTo(w * 0.42f, h * 0.06f)
+            lineTo(w * 0.58f, h * 0.06f)
+            lineTo(w * 0.82f, h * 0.88f)
+            lineTo(w * 0.18f, h * 0.88f)
+            close()
+        }
+        drawPath(conePath, orange)
+        // Upper white stripe
+        val stripe1 = Path().apply {
+            moveTo(w * 0.35f, h * 0.30f)
+            lineTo(w * 0.65f, h * 0.30f)
+            lineTo(w * 0.70f, h * 0.46f)
+            lineTo(w * 0.30f, h * 0.46f)
+            close()
+        }
+        drawPath(stripe1, Color.White)
+        // Lower white stripe
+        val stripe2 = Path().apply {
+            moveTo(w * 0.26f, h * 0.60f)
+            lineTo(w * 0.74f, h * 0.60f)
+            lineTo(w * 0.78f, h * 0.75f)
+            lineTo(w * 0.22f, h * 0.75f)
+            close()
+        }
+        drawPath(stripe2, Color.White)
     }
 }

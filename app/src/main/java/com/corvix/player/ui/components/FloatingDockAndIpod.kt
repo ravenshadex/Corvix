@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,14 +27,23 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PlayCircleFilled
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -85,8 +95,11 @@ fun FloatingGlassBottomDock(
     isShuffle: Boolean = false,
     onNavigate: (AppScreen) -> Unit,
     onTogglePlay: () -> Unit,
+    onPrevTrack: () -> Unit = {},
     onNextTrack: () -> Unit,
     onToggleShuffle: () -> Unit = {},
+    onCloseMiniPlayer: () -> Unit = {},
+    onSearchTabClick: () -> Unit = { onNavigate(AppScreen.LIBRARY) },
     modifier: Modifier = Modifier,
     elapsedSecFlow: StateFlow<Int>? = null
 ) {
@@ -95,6 +108,322 @@ fun FloatingGlassBottomDock(
     val metrics = LocalCorvixMetrics.current
     val elapsedSec = elapsedSecFlow?.collectAsState()?.value ?: 0
     val progressFrac = (elapsedSec.toFloat() / currentTrack.durationSec.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+
+    if (palette.isVlc) {
+        var vlcMiniDismissed by remember(currentTrack.id) { mutableStateOf(false) }
+        androidx.compose.runtime.LaunchedEffect(isPlaying) {
+            if (isPlaying) vlcMiniDismissed = false
+        }
+        val vlcOrange = Color(0xFFFF8800)
+        val vlcNavBg = if (palette.isDark) Color(0xFF141416) else Color.White
+        val vlcMiniBg = if (palette.isDark) Color(0xFF1E1E20) else Color(0xFFF8F9FA)
+        val vlcDivider = if (palette.isDark) Color(0xFF2E2E34) else Color(0xFFE0E0E0)
+        val vlcTabs = remember {
+            listOf(
+                DockTab(AppScreen.LIBRARY, "Audio", Icons.Rounded.MusicNote),
+                DockTab(AppScreen.FOLDERS, "Browse", Icons.Rounded.Folder),
+                DockTab(AppScreen.PLAYLISTS, "Playlists", Icons.AutoMirrored.Rounded.QueueMusic),
+                DockTab(AppScreen.SETTINGS, "More", Icons.Rounded.MoreHoriz)
+            )
+        }
+
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .background(vlcNavBg)
+        ) {
+            if (currentTrack.id != 0L && !vlcMiniDismissed) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(vlcMiniBg)
+                        .clickable { onNavigate(AppScreen.NOW_PLAYING) }
+                ) {
+                    // Thin 3dp VLC Orange Progress Bar along the top edge
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .background(vlcDivider)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(progressFrac)
+                                .fillMaxHeight()
+                                .background(vlcOrange)
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(60.dp)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        ArtworkBox(
+                            artStyle = currentTrack.artStyle,
+                            track = currentTrack,
+                            cornerRadius = 6.dp,
+                            modifier = Modifier.size(42.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = currentTrack.title,
+                                style = font.style(13.5f, FontWeight.Bold, palette.textPrimary),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = currentTrack.artist,
+                                style = font.style(11.5f, FontWeight.Normal, palette.textMuted),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.SkipPrevious,
+                                contentDescription = "Previous track",
+                                tint = palette.textPrimary,
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .clickable { onPrevTrack() }
+                                    .padding(4.dp)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(vlcOrange)
+                                    .clickable { onTogglePlay() },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                    contentDescription = "Play or Pause",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Rounded.SkipNext,
+                                contentDescription = "Next track",
+                                tint = palette.textPrimary,
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .clickable { onNextTrack() }
+                                    .padding(4.dp)
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Close mini-player",
+                                tint = palette.textMuted,
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        vlcMiniDismissed = true
+                                        onCloseMiniPlayer()
+                                    }
+                                    .padding(4.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Top divider line above VLC 4-tab bottom navigation bar
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(vlcDivider)
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(vlcNavBg)
+                    .navigationBarsPadding()
+                    .height(58.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                vlcTabs.forEach { tab ->
+                    val selected = tab.screen == currentScreen
+                    val tint = if (selected) vlcOrange else palette.dockTabInactive
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) { onNavigate(tab.screen) },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = tab.icon,
+                            contentDescription = tab.label,
+                            tint = tint,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = tab.label,
+                            maxLines = 1,
+                            softWrap = false,
+                            style = font.style(
+                                sizeSp = 11f,
+                                weight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = tint
+                            )
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
+
+    if (palette.isAppleMusic) {
+        val amCrimson = Color(0xFFFA2D48)
+        val amBarBg = if (palette.isDark) Color(0xE81C1C1E) else Color(0xF0F9F9FB)
+        val amMiniBg = if (palette.isDark) Color(0xEB1C1C1E) else Color(0xF5FFFFFF)
+        val amDivider = if (palette.isDark) Color(0xFF2C2C2E) else Color(0xFFE5E5EA)
+
+        Column(modifier = modifier.fillMaxWidth()) {
+            // 5. Floating Glassmorphic Mini-Player Pill (14dp radius)
+            if (currentTrack.id != 0L) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .height(58.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(amMiniBg)
+                        .border(0.75.dp, amDivider, RoundedCornerShape(14.dp))
+                        .clickable { onNavigate(AppScreen.NOW_PLAYING) }
+                        .padding(horizontal = 10.dp, vertical = 7.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        ArtworkBox(
+                            artStyle = currentTrack.artStyle,
+                            track = currentTrack,
+                            cornerRadius = 8.dp,
+                            modifier = Modifier.size(44.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = currentTrack.title,
+                                style = font.style(13.5f, FontWeight.SemiBold, palette.textPrimary),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = currentTrack.artist,
+                                style = font.style(11.5f, FontWeight.Normal, palette.textMuted),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = "Play or Pause",
+                                tint = palette.textPrimary,
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .clickable { onTogglePlay() }
+                                    .padding(3.dp)
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.FastForward,
+                                contentDescription = "Next track",
+                                tint = palette.textPrimary,
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .clickable { onNextTrack() }
+                                    .padding(2.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 6. Apple Music 4-Tab Translucent Bottom Navigation Bar
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(0.6.dp)
+                    .background(amDivider)
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(amBarBg)
+                    .navigationBarsPadding()
+                    .height(56.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val amTabs = listOf(
+                    Triple("Listen Now", Icons.Rounded.PlayCircleFilled, currentScreen == AppScreen.NOW_PLAYING) to { onNavigate(AppScreen.NOW_PLAYING) },
+                    Triple("Browse", Icons.Rounded.GridView, currentScreen == AppScreen.FOLDERS) to { onNavigate(AppScreen.FOLDERS) },
+                    Triple("Library", Icons.Rounded.LibraryMusic, currentScreen == AppScreen.LIBRARY) to { onNavigate(AppScreen.LIBRARY) },
+                    Triple("Search", Icons.Rounded.Search, false) to onSearchTabClick
+                )
+                amTabs.forEach { (tabMeta, action) ->
+                    val (label, icon, selected) = tabMeta
+                    val tint = if (selected) amCrimson else Color(0xFF8E8E93)
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) { action() },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = label,
+                            tint = tint,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = label,
+                            maxLines = 1,
+                            softWrap = false,
+                            style = font.style(
+                                sizeSp = 10.5f,
+                                weight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = tint
+                            )
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
+
     val tabs = remember {
         listOf(
             DockTab(AppScreen.LIBRARY, "Library", Icons.Rounded.LibraryMusic),

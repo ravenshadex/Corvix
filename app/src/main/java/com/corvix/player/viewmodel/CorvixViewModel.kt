@@ -605,6 +605,7 @@ class CorvixViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { st ->
             val targetScreen = when {
                 skin == AppSkin.WINAMP_CLASSIC -> AppScreen.NOW_PLAYING
+                skin == AppSkin.SONY_ERICSSON -> AppScreen.LIBRARY
                 skin != AppSkin.CLASSIC_IPOD && st.currentScreen == AppScreen.IPOD_MENU -> AppScreen.SETTINGS
                 else -> st.currentScreen
             }

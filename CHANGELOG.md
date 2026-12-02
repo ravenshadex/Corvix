@@ -1,5 +1,11 @@
 # Corvix Changelog
 
+## v1.0.9 (Build 10)
+### Sony Ericsson W800i Walkman, Apple Music & VLC Skin Redesigns
+- **Sony Ericsson Walkman (W800i) Hardware Skin (`SonyEricssonWalkmanSkinScreen`):** Added an authentic 2005 full-bleed Walkman interface (hiding the system status bar) with brushed-metal top headers, Walkman `"W."` dividers, 6-item numbered Home Menu with custom skeuomorphic icons (`1. Now Playing` through `6. Settings`), Memory Stick metadata strip, Now Playing screen with riveted silver bezel artwork, live 5-band orange LED equalizer, interactive segmented seek bar, and tactile 3-button softkey bars.
+- **VLC Skin Reference Redesign:** Clean white canvas (`#FFFFFF`), VLC traffic cone `"VLC / Audio"` top bar with Search/History/Filter/Overflow actions, balanced **Artists · Albums · Tracks · Genres · Playlists** underline tabs, `#F1F3F4` search pill, `#E8EAED` `"Sort: Date Added"` chip, `#E0E0E0` track cards with `⋮` menu & active orange equalizer, sticky `#F8F9FA` full-width mini-player with top `3.dp` orange progress bar, and **Audio · Browse · Playlists · More** bottom bar.
+- **Apple Music OLED Skin Reference Redesign:** Pure `#000000` canvas with `#1C1C1E` cards/dividers and `#FA2D48` crimson-pink accents, bold `"Library"` header, `10.dp` search box, **Shuffle**/**Sort** buttons, **Songs · Artists · Albums · Playlists** filter pills, `"Recently Played ›"` coverflow (`12.dp` corners & 5-dot indicator), borderless rows with `#FA2D48` equalizer replacing active index + `•••` menu, frosted `14.dp` mini-player, and **Listen Now · Browse · Library · Search** bottom bar.
+
 ## v1.0.8 (Build 9)
 ### Apple Music, VLC & Sony Ericsson Skins + Unified Skin Switcher
 - **Three New Player Skins (`AppSkin`):** Added `APPLE_MUSIC` (crimson accents, frosted iOS cards & hairline track rows), `VLC_PLAYER` (cone-orange Material surface & orange controls), and `SONY_ERICSSON` (brushed gunmetal Walkman metallic hardware shell & orange LED highlights).

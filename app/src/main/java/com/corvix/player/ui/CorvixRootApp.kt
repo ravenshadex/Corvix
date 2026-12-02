@@ -53,9 +53,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.corvix.player.model.AppScreen
@@ -75,6 +79,7 @@ import com.corvix.player.ui.screens.LibraryScreen
 import com.corvix.player.ui.screens.NowPlayingScreen
 import com.corvix.player.ui.screens.PlaylistsScreen
 import com.corvix.player.ui.screens.SettingsScreen
+import com.corvix.player.ui.screens.SonyEricssonWalkmanSkinScreen
 import com.corvix.player.ui.screens.WelcomeScreen
 import com.corvix.player.ui.screens.WidgetPreviewScreen
 import com.corvix.player.ui.screens.WinampClassicSkinScreen
@@ -205,8 +210,26 @@ fun CorvixShellContent(
             val activeMetrics = LocalCorvixMetrics.current
             val isIpod = state.appSkin == AppSkin.CLASSIC_IPOD
             val isWinamp = state.appSkin == AppSkin.WINAMP_CLASSIC
+            val isSonyEricsson = state.appSkin == AppSkin.SONY_ERICSSON
             val context = LocalContext.current
+            val hostView = LocalView.current
             var showExitDialog by remember { mutableStateOf(false) }
+
+            DisposableEffect(isSonyEricsson) {
+                val window = (context as? Activity)?.window
+                val controller = if (window != null) WindowCompat.getInsetsController(window, hostView) else null
+                if (isSonyEricsson && controller != null) {
+                    controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    controller.hide(WindowInsetsCompat.Type.statusBars())
+                } else {
+                    controller?.show(WindowInsetsCompat.Type.statusBars())
+                }
+                onDispose {
+                    if (isSonyEricsson) {
+                        controller?.show(WindowInsetsCompat.Type.statusBars())
+                    }
+                }
+            }
 
             BackHandler(enabled = true) {
                 when {
@@ -223,13 +246,14 @@ fun CorvixShellContent(
                 }
             }
 
+            var librarySearchFocusTick by remember { mutableStateOf(0) }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(activePalette.backgroundBrush)
             ) {
-                // Animated Liquid Orbs Backdrop (hidden in hardware iPod/Winamp chassis)
-                if (!isIpod && !isWinamp) {
+                // Animated Liquid Orbs Backdrop (hidden in hardware iPod/Winamp/Sony Ericsson chassis)
+                if (!isIpod && !isWinamp && !isSonyEricsson) {
                     CorvixAmbientOrbs()
                 }
 
@@ -237,7 +261,9 @@ fun CorvixShellContent(
                     modifier = Modifier
                         .fillMaxSize()
                         .then(
-                            if (isIpod || isWinamp || state.currentScreen != AppScreen.NOW_PLAYING) {
+                            if (isSonyEricsson) {
+                                Modifier
+                            } else if (isIpod || isWinamp || state.currentScreen != AppScreen.NOW_PLAYING) {
                                 Modifier
                                     .windowInsetsPadding(WindowInsets.statusBars)
                                     .navigationBarsPadding()
@@ -326,10 +352,52 @@ fun CorvixShellContent(
                                     WinampClassicSkinScreen(state = state, viewModel = viewModel)
                                 }
                             }
+                        } else if (isSonyEricsson) {
+                            when (state.currentScreen) {
+                                AppScreen.SETTINGS,
+                                AppScreen.WIDGET -> {
+                                    Column(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(Color(0xFF1F1F1F))
+                                                .border(0.8.dp, Color(0xFF3A3A3A))
+                                                .clickable { viewModel.navigate(AppScreen.LIBRARY) }
+                                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = "W. ← Return to Walkman",
+                                                style = font.style(13f, FontWeight.Bold, Color(0xFFFF6600))
+                                            )
+                                            Text(
+                                                text = "BACK",
+                                                style = font.style(11.5f, FontWeight.Bold, Color.White)
+                                            )
+                                        }
+                                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                            when (state.currentScreen) {
+                                                AppScreen.SETTINGS -> SettingsScreen(
+                                                    state = state,
+                                                    viewModel = viewModel,
+                                                    onRequestRescanPermission = onRequestRescanPermission,
+                                                    isVisible = true
+                                                )
+                                                AppScreen.WIDGET -> WidgetPreviewScreen(state = state, viewModel = viewModel)
+                                                else -> {}
+                                            }
+                                        }
+                                    }
+                                }
+                                else -> {
+                                    SonyEricssonWalkmanSkinScreen(state = state, viewModel = viewModel)
+                                }
+                            }
                         } else if (!isIpod) {
-                            // Keep all 4 primary tabs mounted in composition so tab taps run in <50ms
+                            // Keep all primary tabs mounted in composition so tab taps run in <50ms
                             val primaryTabs = remember {
-                                listOf(AppScreen.LIBRARY, AppScreen.PLAYLISTS, AppScreen.PROFILE, AppScreen.SETTINGS)
+                                listOf(AppScreen.LIBRARY, AppScreen.FOLDERS, AppScreen.PLAYLISTS, AppScreen.PROFILE, AppScreen.SETTINGS)
                             }
                             val onPrimaryTab = state.currentScreen in primaryTabs
                             primaryTabs.forEach { tabScreen ->
@@ -350,7 +418,12 @@ fun CorvixShellContent(
                                             }
                                     ) {
                                         when (tabScreen) {
-                                            AppScreen.LIBRARY -> LibraryScreen(state = state, viewModel = viewModel)
+                                            AppScreen.LIBRARY -> LibraryScreen(
+                                                state = state,
+                                                viewModel = viewModel,
+                                                searchFocusTrigger = librarySearchFocusTick
+                                            )
+                                            AppScreen.FOLDERS -> FoldersScreen(state = state, viewModel = viewModel)
                                             AppScreen.PROFILE -> ProfileScreen(state = state, viewModel = viewModel)
                                             AppScreen.PLAYLISTS -> PlaylistsScreen(state = state, viewModel = viewModel)
                                             AppScreen.SETTINGS -> SettingsScreen(
@@ -427,8 +500,8 @@ fun CorvixShellContent(
                     }
                 }
 
-                // Floating Double-Capsule Liquid Glass Bottom Dock
-                val showFloatingDock = !isIpod && !isWinamp &&
+                // Floating Double-Capsule Liquid Glass / App-Shell Bottom Dock
+                val showFloatingDock = !isIpod && !isWinamp && !isSonyEricsson &&
                     state.currentScreen != AppScreen.NOW_PLAYING &&
                     state.currentScreen != AppScreen.WIDGET
 
@@ -440,8 +513,14 @@ fun CorvixShellContent(
                         isShuffle = state.isShuffle,
                         onNavigate = { viewModel.navigate(it) },
                         onTogglePlay = { viewModel.togglePlay() },
+                        onPrevTrack = { viewModel.prevTrack() },
                         onNextTrack = { viewModel.nextTrack() },
                         onToggleShuffle = { viewModel.toggleShuffle() },
+                        onCloseMiniPlayer = { viewModel.stopPlayback() },
+                        onSearchTabClick = {
+                            viewModel.navigate(AppScreen.LIBRARY)
+                            librarySearchFocusTick++
+                        },
                         elapsedSecFlow = viewModel.elapsedSecFlow,
                         modifier = Modifier.align(Alignment.BottomCenter)
                     )

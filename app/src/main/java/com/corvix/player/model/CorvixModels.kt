@@ -81,7 +81,8 @@ enum class AppSkin(
     WINAMP_CLASSIC("Winamp Classic", "2.91 3-window rack, 10-band EQ & terminal playlist"),
     APPLE_MUSIC("Apple Music", "Crimson iOS UI, frosted bars & rounded cards"),
     VLC_PLAYER("VLC Media", "Traffic-cone orange Material cards & player"),
-    SONY_ERICSSON("Sony Ericsson", "Brushed titanium Walkman & electric orange")
+    SONY_ERICSSON("Sony Ericsson", "Brushed titanium Walkman & electric orange"),
+    NOKIA_XPRESSMUSIC("Nokia XpressMusic", "2008 S60v5 crimson-red UI & softkeys")
 }
 
 enum class AppTypography(val badgeLabel: String, val menuLabel: String) {

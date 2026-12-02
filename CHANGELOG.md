@@ -1,5 +1,10 @@
 # Corvix Changelog
 
+## v1.0.10 (Build 11)
+### Nokia XpressMusic S60v5 Skin & Sony Ericsson Walkman Scale Polish
+- **Nokia XpressMusic Skin (`NokiaXpressMusicSkinScreen`):** Added an authentic 2008 S60v5 full-bleed player with matte charcoal `#121212` canvas, brushed metallic headers/softkeys, crimson `#D91E2A -> #8E1118` glass category highlights (`All songs`, `Playlists`, `Artists`, `Albums`, `Genres`, `Podcasts`), `Now Playing:` ticker bar, crimson seek bar, metallic controls, Repeat/Shuffle toggles, and Up Next queue strip across all 7 skin modes.
+- **Sony Ericsson Walkman Polish:** Removed Memory Stick / status icons from the Now Playing header for a clean `03 / N` counter and scaled up the Walkman header, menu rows, artwork bezel, 5-band LED EQ, seekbar, transport buttons, and softkey bar.
+
 ## v1.0.9 (Build 10)
 ### Sony Ericsson W800i Walkman, Apple Music & VLC Skin Redesigns
 - **Sony Ericsson Walkman (W800i) Hardware Skin (`SonyEricssonWalkmanSkinScreen`):** Added an authentic 2005 full-bleed Walkman interface (hiding the system status bar) with brushed-metal top headers, Walkman `"W."` dividers, 6-item numbered Home Menu with custom skeuomorphic icons (`1. Now Playing` through `6. Settings`), Memory Stick metadata strip, Now Playing screen with riveted silver bezel artwork, live 5-band orange LED equalizer, interactive segmented seek bar, and tactile 3-button softkey bars.

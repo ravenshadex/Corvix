@@ -46,7 +46,7 @@ class CorvixModelsTest {
     @Test
     fun presetCountsMatchDesignSpecification() {
         assertEquals(9, GlassThemePreset.entries.size)
-        assertEquals(6, AppSkin.entries.size)
+        assertEquals(7, AppSkin.entries.size)
         assertEquals(11, AppTypography.entries.size)
         assertEquals(5, SeekBarStyle.entries.size)
         assertEquals(11, VisualizerStyle.entries.size)
@@ -98,6 +98,18 @@ class CorvixModelsTest {
             blurIntensity = 28f
         )
         assertTrue(sePalette.isSonyEricsson)
+
+        val nokiaPalette = buildCorvixPalette(
+            tone = com.corvix.player.model.GlassTone.DARK,
+            preset = GlassThemePreset.LIQUID,
+            skin = AppSkin.NOKIA_XPRESSMUSIC,
+            adaptiveAlbumColor = true,
+            trackPrimary = androidx.compose.ui.graphics.Color.Cyan,
+            trackSecondary = androidx.compose.ui.graphics.Color.Blue,
+            trackOrbs = listOf(androidx.compose.ui.graphics.Color.Cyan),
+            blurIntensity = 28f
+        )
+        assertTrue(nokiaPalette.isNokiaXpressMusic)
     }
 
     @Test

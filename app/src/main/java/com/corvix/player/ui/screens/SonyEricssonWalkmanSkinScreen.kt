@@ -29,7 +29,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -427,50 +427,26 @@ private fun WalkmanNowPlayingScreen(
     val progressFrac = (elapsedSec.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
 
     Column(modifier = modifier.fillMaxSize()) {
-        // App Header with track counter & tiny micro-SD/play badges
+        // App Header with clean track counter (no SD card or extra status icon)
         WalkmanBrushedTopHeader(
             title = "Walkman",
             subtitle = null,
             showBackArrow = false,
             onBackClick = onBackToHome,
             trailingContent = {
-                Column(horizontalAlignment = Alignment.End) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // Tiny Memory Stick icon
-                        WalkmanMemoryStickBadge(modifier = Modifier.size(width = 11.dp, height = 13.dp))
-                        // Tiny Play / Pause status box
-                        Box(
-                            modifier = Modifier
-                                .size(width = 14.dp, height = 11.dp)
-                                .border(1.dp, WalkmanPalette.MutedSilver, RoundedCornerShape(2.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = if (state.isPlaying) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
-                                contentDescription = null,
-                                tint = WalkmanPalette.White,
-                                modifier = Modifier.size(9.dp)
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(
-                            text = trackIndex.toString().padStart(2, '0'),
-                            color = WalkmanPalette.White,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = " / $totalTracks",
-                            color = WalkmanPalette.MutedSilver,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Normal
-                        )
-                    }
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = trackIndex.toString().padStart(2, '0'),
+                        color = WalkmanPalette.White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = " / $totalTracks",
+                        color = WalkmanPalette.MutedSilver,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Normal
+                    )
                 }
             }
         )
@@ -480,7 +456,7 @@ private fun WalkmanNowPlayingScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = 22.dp, vertical = 10.dp),
+                .padding(horizontal = 20.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceEvenly
         ) {
@@ -489,18 +465,18 @@ private fun WalkmanNowPlayingScreen(
                 modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
-                val frameSize = (maxWidth * 0.78f).coerceIn(190.dp, 268.dp)
+                val frameSize = (maxWidth * 0.88f).coerceIn(224.dp, 312.dp)
                 Box(
                     modifier = Modifier
                         .size(frameSize)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .background(
                             Brush.linearGradient(
                                 listOf(Color(0xFFD1D5DB), Color(0xFF9CA3AF), Color(0xFFE5E7EB), Color(0xFF6B7280))
                             )
                         )
-                        .border(2.2.dp, WalkmanPalette.OrangeMid, RoundedCornerShape(10.dp))
-                        .padding(10.dp),
+                        .border(2.5.dp, WalkmanPalette.OrangeMid, RoundedCornerShape(12.dp))
+                        .padding(11.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     // 4 Corner Rivets
@@ -559,19 +535,19 @@ private fun WalkmanNowPlayingScreen(
             WalkmanFiveBandEqualizer(
                 levels = visualizerLevels,
                 isPlaying = state.isPlaying,
-                modifier = Modifier.height(40.dp).width(122.dp)
+                modifier = Modifier.height(50.dp).width(148.dp)
             )
 
             // Centered Track Metadata
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text(
                     text = track.title.ifBlank { "No Track Loaded" },
                     color = WalkmanPalette.White,
-                    fontSize = 19.sp,
+                    fontSize = 21.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -580,7 +556,7 @@ private fun WalkmanNowPlayingScreen(
                 Text(
                     text = track.artist.ifBlank { "Select a song from Walkman menu" },
                     color = WalkmanPalette.OrangeMid,
-                    fontSize = 14.sp,
+                    fontSize = 15.5.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -590,7 +566,7 @@ private fun WalkmanNowPlayingScreen(
                     Text(
                         text = if (track.album == track.title) "Single" else track.album,
                         color = WalkmanPalette.MutedSilver,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.5.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center
@@ -599,7 +575,7 @@ private fun WalkmanNowPlayingScreen(
                 Text(
                     text = track.title,
                     color = WalkmanPalette.DimSilver,
-                    fontSize = 12.sp,
+                    fontSize = 12.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center
@@ -609,7 +585,7 @@ private fun WalkmanNowPlayingScreen(
             // Segmented Seek Bar + Time Labels + Metallic Transport Icons
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 WalkmanSegmentedSeekBar(
                     fraction = progressFrac,
@@ -623,23 +599,23 @@ private fun WalkmanNowPlayingScreen(
                     Text(
                         text = formatSeconds(elapsedSec),
                         color = WalkmanPalette.MutedSilver,
-                        fontSize = 12.5.sp
+                        fontSize = 13.5.sp
                     )
                     Text(
                         text = formatSeconds(duration),
                         color = WalkmanPalette.MutedSilver,
-                        fontSize = 12.5.sp
+                        fontSize = 13.5.sp
                     )
                 }
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     WalkmanTransportButton(type = 0, onClick = onPrev)
-                    Spacer(modifier = Modifier.width(26.dp))
+                    Spacer(modifier = Modifier.width(32.dp))
                     WalkmanTransportButton(type = if (state.isPlaying) 2 else 1, onClick = onTogglePlay)
-                    Spacer(modifier = Modifier.width(26.dp))
+                    Spacer(modifier = Modifier.width(32.dp))
                     WalkmanTransportButton(type = 3, onClick = onNext)
                 }
             }
@@ -678,32 +654,32 @@ private fun WalkmanBrushedTopHeader(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.weight(1f)
             ) {
                 if (showBackArrow) {
                     Icon(
-                        imageVector = Icons.Rounded.ArrowBack,
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = "Back",
                         tint = WalkmanPalette.OrangeMid,
                         modifier = Modifier
-                            .size(22.dp)
+                            .size(24.dp)
                             .clickable { onBackClick() }
                     )
                 } else {
-                    WalkmanWaveLogo(modifier = Modifier.size(width = 30.dp, height = 22.dp))
+                    WalkmanWaveLogo(modifier = Modifier.size(width = 36.dp, height = 26.dp))
                 }
                 Column {
                     Text(
                         text = title,
                         color = WalkmanPalette.White,
-                        fontSize = 18.sp,
+                        fontSize = 21.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -712,7 +688,7 @@ private fun WalkmanBrushedTopHeader(
                         Text(
                             text = subtitle,
                             color = WalkmanPalette.MutedSilver,
-                            fontSize = 11.5.sp,
+                            fontSize = 13.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -734,7 +710,7 @@ private fun WalkmanMenuRow(
     focused: Boolean,
     onClick: () -> Unit
 ) {
-    val shape = RoundedCornerShape(7.dp)
+    val shape = RoundedCornerShape(8.dp)
     val rowModifier = if (focused) {
         Modifier
             .fillMaxWidth()
@@ -747,33 +723,33 @@ private fun WalkmanMenuRow(
             )
             .border(1.dp, WalkmanPalette.OrangeHighlight, shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .padding(horizontal = 14.dp, vertical = 14.dp)
     } else {
         Modifier
             .fillMaxWidth()
             .clip(shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 11.dp)
+            .padding(horizontal = 14.dp, vertical = 15.dp)
     }
 
     Row(
         modifier = rowModifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         when (index) {
-            0 -> WalkmanCdNoteIcon(modifier = Modifier.size(30.dp))
-            1 -> WalkmanArtistsIcon(modifier = Modifier.size(30.dp))
-            2 -> WalkmanAlbumCaseIcon(modifier = Modifier.size(30.dp))
-            3 -> WalkmanEighthNoteIcon(modifier = Modifier.size(30.dp))
-            4 -> WalkmanPlaylistsIcon(modifier = Modifier.size(30.dp))
-            else -> WalkmanSettingsGearIcon(modifier = Modifier.size(30.dp))
+            0 -> WalkmanCdNoteIcon(modifier = Modifier.size(36.dp))
+            1 -> WalkmanArtistsIcon(modifier = Modifier.size(36.dp))
+            2 -> WalkmanAlbumCaseIcon(modifier = Modifier.size(36.dp))
+            3 -> WalkmanEighthNoteIcon(modifier = Modifier.size(36.dp))
+            4 -> WalkmanPlaylistsIcon(modifier = Modifier.size(36.dp))
+            else -> WalkmanSettingsGearIcon(modifier = Modifier.size(36.dp))
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = label,
                 color = WalkmanPalette.White,
-                fontSize = 16.sp,
+                fontSize = 18.sp,
                 fontWeight = if (focused) FontWeight.Bold else FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -782,7 +758,7 @@ private fun WalkmanMenuRow(
                 Text(
                     text = subtitle,
                     color = if (focused) Color(0xFFFFEDE0) else WalkmanPalette.MutedSilver,
-                    fontSize = 11.5.sp,
+                    fontSize = 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -924,7 +900,7 @@ private fun WalkmanSoftkeyBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp),
+                .height(56.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(
@@ -940,11 +916,11 @@ private fun WalkmanSoftkeyBar(
                 verticalArrangement = Arrangement.Center
             ) {
                 leftIcon()
-                Spacer(modifier = Modifier.height(1.dp))
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = leftLabel,
                     color = WalkmanPalette.White,
-                    fontSize = 14.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -961,12 +937,12 @@ private fun WalkmanSoftkeyBar(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                WalkmanWavePauseLogo(modifier = Modifier.size(width = 24.dp, height = 13.dp))
-                Spacer(modifier = Modifier.height(1.dp))
+                WalkmanWavePauseLogo(modifier = Modifier.size(width = 26.dp, height = 14.dp))
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = centerLabel,
                     color = WalkmanPalette.White,
-                    fontSize = 14.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -985,7 +961,7 @@ private fun WalkmanSoftkeyBar(
                 Text(
                     text = rightLabel,
                     color = WalkmanPalette.White,
-                    fontSize = 14.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -1072,7 +1048,7 @@ private fun WalkmanSegmentedSeekBar(
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(10.dp)
+                .height(12.dp)
         ) {
             val radius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
             // Metallic outer channel
@@ -1119,10 +1095,10 @@ private fun WalkmanTransportButton(type: Int, onClick: () -> Unit) {
     // 0: Prev |<<, 1: Play >, 2: Pause ||, 3: Next >>|
     Box(
         modifier = Modifier
-            .size(44.dp)
+            .size(52.dp)
             .clip(CircleShape)
             .clickable(onClick = onClick)
-            .padding(8.dp),
+            .padding(9.dp),
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -1233,21 +1209,6 @@ private fun WalkmanWavePauseLogo(modifier: Modifier = Modifier) {
         )
         drawRect(WalkmanPalette.OrangeMid, Offset(w * 0.75f, h * 0.36f), Size(w * 0.08f, h * 0.48f))
         drawRect(WalkmanPalette.OrangeMid, Offset(w * 0.88f, h * 0.36f), Size(w * 0.08f, h * 0.48f))
-    }
-}
-
-@Composable
-private fun WalkmanMemoryStickBadge(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        drawRoundRect(
-            color = WalkmanPalette.MutedSilver,
-            topLeft = Offset.Zero,
-            size = size,
-            cornerRadius = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx()),
-            style = Stroke(1.dp.toPx())
-        )
-        drawRect(WalkmanPalette.MutedSilver, Offset(size.width * 0.2f, size.height * 0.18f), Size(size.width * 0.18f, size.height * 0.22f))
-        drawRect(WalkmanPalette.MutedSilver, Offset(size.width * 0.48f, size.height * 0.18f), Size(size.width * 0.18f, size.height * 0.22f))
     }
 }
 

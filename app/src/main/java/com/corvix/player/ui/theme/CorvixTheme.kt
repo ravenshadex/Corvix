@@ -65,6 +65,7 @@ data class CorvixPalette(
     val isAppleMusic: Boolean get() = skin == AppSkin.APPLE_MUSIC
     val isVlc: Boolean get() = skin == AppSkin.VLC_PLAYER
     val isSonyEricsson: Boolean get() = skin == AppSkin.SONY_ERICSSON
+    val isNokiaXpressMusic: Boolean get() = skin == AppSkin.NOKIA_XPRESSMUSIC
 }
 
 val LocalCorvixPalette = staticCompositionLocalOf<CorvixPalette> {
@@ -515,6 +516,56 @@ fun buildCorvixPalette(
         )
     }
 
+    if (skin == AppSkin.NOKIA_XPRESSMUSIC) {
+        val xpressRed = Color(0xFFD91E2A)
+        val xpressBrightRed = Color(0xFFE52430)
+        val xpressDarkRed = Color(0xFF8E1118)
+        val nokiaCharcoal = if (isAmoled) Color.Black else Color(0xFF121212)
+        val nokiaMetalSurface = if (isDark) Color(0xFF1E1E1E) else Color(0xFFE5E7EB)
+        val nokiaBorder = if (isDark) Color(0xFF2A2A2A) else Color(0xFFCBD5E1)
+
+        return CorvixPalette(
+            isDark = isDark,
+            isAmoled = isAmoled,
+            isIpod = false,
+            skin = skin,
+            preset = preset,
+            tone = tone,
+            accent = xpressRed,
+            accentSecondary = xpressBrightRed,
+            orbColors = listOf(xpressRed, xpressBrightRed, xpressDarkRed),
+            orbAlpha = 0f,
+            backgroundBrush = Brush.verticalGradient(listOf(nokiaCharcoal, nokiaCharcoal)),
+            viewportBackground = Color.Transparent,
+            textPrimary = if (isDark) Color.White else Color(0xFF111111),
+            textMuted = if (isDark) Color(0xFF9E9E9E) else Color(0xFF555555),
+            accentText = xpressBrightRed,
+            divider = nokiaBorder,
+            surfaceBrush = Brush.verticalGradient(listOf(Color(0xFF222222), Color(0xFF171717))),
+            surfaceBorder = nokiaBorder,
+            surfaceBorderWidth = 1.dp,
+            surfaceHighlight = Color(0xFF3A3A3A),
+            surfaceStrongBrush = Brush.verticalGradient(listOf(Color(0xFF262626), Color(0xFF171717))),
+            surfaceStrongBorder = xpressRed.copy(alpha = 0.65f),
+            pillBrush = Brush.verticalGradient(listOf(Color(0xFF262626), Color(0xFF1A1A1A))),
+            pillBorder = nokiaBorder,
+            activePillBrush = Brush.verticalGradient(listOf(xpressRed, xpressDarkRed)),
+            activePillBorder = Color(0xFFFF5A65),
+            activePillContent = Color.White,
+            rowActiveBrush = Brush.verticalGradient(listOf(xpressRed, xpressDarkRed)),
+            dockCapsuleBrush = Brush.verticalGradient(listOf(Color(0xFF262626), Color(0xFF171717))),
+            dockCapsuleBorder = nokiaBorder,
+            dockIndicatorBrush = Brush.verticalGradient(listOf(xpressRed, xpressDarkRed)),
+            dockIndicatorBorder = xpressBrightRed,
+            dockTabInactive = Color(0xFF9E9E9E),
+            dockTabActive = xpressBrightRed,
+            sliderTrack = Color(0xFF2A2A2A),
+            eqBarColor = xpressBrightRed,
+            cornerCard = 8.dp,
+            blurDp = 0.dp
+        )
+    }
+
     val textPrimary = if (isDark) Color(0xFFFFFFFF) else Color(0xFF0F172A)
     val textMuted = if (isDark) Color(0xFFCBD5E1) else Color(0xA60F172A)
     val accentText = if (isDark) accent else accent2
@@ -711,7 +762,16 @@ fun ProvideCorvixTheme(
     liquidGlassConfig: LiquidGlassConfig = LiquidGlassConfig(),
     content: @Composable () -> Unit
 ) {
-    val tokens = resolveTypographyTokens(typography).copy(sizeScale = metrics.textScale)
+    val tokens = if (palette.isNokiaXpressMusic) {
+        CorvixTypographyTokens(
+            family = FontFamily.SansSerif,
+            weightBoost = FontWeight.Normal,
+            letterSpacingScale = 1.25f,
+            sizeScale = metrics.textScale
+        )
+    } else {
+        resolveTypographyTokens(typography).copy(sizeScale = metrics.textScale)
+    }
     CompositionLocalProvider(
         LocalCorvixPalette provides palette,
         LocalCorvixFont provides tokens,

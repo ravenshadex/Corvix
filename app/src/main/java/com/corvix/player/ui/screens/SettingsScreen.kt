@@ -200,6 +200,7 @@ fun SettingsScreen(
                         AppSkin.APPLE_MUSIC -> "Apple Music shell, typography, audio, scan & EQ"
                         AppSkin.VLC_PLAYER -> "VLC shell, playback, scan, EQ & widgets"
                         AppSkin.SONY_ERICSSON -> "Walkman shell, ClearAudio EQ, scan & widgets"
+                        AppSkin.NOKIA_XPRESSMUSIC -> "XpressMusic S60v5 shell, audio, scan & EQ"
                         AppSkin.WINAMP_CLASSIC -> "Winamp shell, skins, audio engine & scan"
                         else -> "Liquid themes, typography, scan, EQ & widgets"
                     }
@@ -235,7 +236,7 @@ fun SettingsScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                             Text("Player Skin", style = font.style(12.5f, FontWeight.Bold, palette.textPrimary))
-                            Text("Switch between all 6 hardware & app shells", style = font.style(11.5f, FontWeight.Normal, palette.textMuted))
+                            Text("Switch between all 7 hardware & app shells", style = font.style(11.5f, FontWeight.Normal, palette.textMuted))
                         }
                         GlassPill(onClick = { skinOpen = !skinOpen }, padding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
                             Text(state.appSkin.title, style = font.style(11.5f, FontWeight.SemiBold, palette.textPrimary))

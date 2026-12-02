@@ -558,6 +558,13 @@ private fun OnboardingSkinAndAccessPage(
                 onClick = { onSelectSkin(AppSkin.SONY_ERICSSON) }
             )
             SkinOptionCard(
+                skin = AppSkin.NOKIA_XPRESSMUSIC,
+                badge = "S60v5",
+                description = "2008 XpressMusic crimson-red glass highlights, metallic bars & softkeys.",
+                selected = selectedSkin == AppSkin.NOKIA_XPRESSMUSIC,
+                onClick = { onSelectSkin(AppSkin.NOKIA_XPRESSMUSIC) }
+            )
+            SkinOptionCard(
                 skin = AppSkin.CLASSIC_IPOD,
                 badge = "RETRO",
                 description = "Metallic chassis, crisp split menu display & tactile rotary Click Wheel.",
@@ -948,6 +955,31 @@ private fun SkinMiniThumbnail(skin: AppSkin) {
                     drawCircle(Color(0xFF333947), radius = size.width * 0.36f, center = c)
                     drawCircle(Color(0xFFFF6A00), radius = size.width * 0.36f, center = c, style = Stroke(1.8f))
                     drawCircle(Color(0xFFFF6A00), radius = size.width * 0.14f, center = c)
+                }
+            }
+        }
+
+        AppSkin.NOKIA_XPRESSMUSIC -> {
+            Box(
+                modifier = Modifier
+                    .size(width = 48.dp, height = 64.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color(0xFF121212))
+                    .border(1.dp, Color(0xFFD91E2A).copy(alpha = 0.8f), RoundedCornerShape(6.dp))
+                    .padding(5.dp)
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawRect(Color(0xFF232323), Offset.Zero, Size(size.width, 8f))
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(listOf(Color(0xFFD91E2A), Color(0xFF8E1118))),
+                        topLeft = Offset(0f, 12f),
+                        size = Size(size.width, 13f),
+                        cornerRadius = CornerRadius(4f, 4f)
+                    )
+                    drawRect(Color.White.copy(alpha = 0.45f), Offset(2f, 30f), Size(size.width * 0.6f, 2.5f))
+                    drawRect(Color.White.copy(alpha = 0.30f), Offset(2f, 37f), Size(size.width * 0.5f, 2.5f))
+                    drawRect(Color(0xFFD91E2A), Offset(0f, size.height - 13f), Size(size.width * 0.5f, 3f))
+                    drawRect(Color(0xFF232323), Offset(0f, size.height - 7f), Size(size.width, 7f))
                 }
             }
         }

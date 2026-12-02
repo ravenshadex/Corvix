@@ -426,7 +426,8 @@ class CorvixViewModel(application: Application) : AndroidViewModel(application) 
             AppSkin.LIQUID_SHELL,
             AppSkin.APPLE_MUSIC,
             AppSkin.VLC_PLAYER,
-            AppSkin.SONY_ERICSSON -> AppScreen.LIBRARY
+            AppSkin.SONY_ERICSSON,
+            AppSkin.NOKIA_XPRESSMUSIC -> AppScreen.LIBRARY
         }
         _uiState.update {
             it.copy(
@@ -605,7 +606,7 @@ class CorvixViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { st ->
             val targetScreen = when {
                 skin == AppSkin.WINAMP_CLASSIC -> AppScreen.NOW_PLAYING
-                skin == AppSkin.SONY_ERICSSON -> AppScreen.LIBRARY
+                skin == AppSkin.SONY_ERICSSON || skin == AppSkin.NOKIA_XPRESSMUSIC -> AppScreen.LIBRARY
                 skin != AppSkin.CLASSIC_IPOD && st.currentScreen == AppScreen.IPOD_MENU -> AppScreen.SETTINGS
                 else -> st.currentScreen
             }

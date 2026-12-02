@@ -76,6 +76,7 @@ import com.corvix.player.ui.screens.FoldersScreen
 import com.corvix.player.ui.screens.ProfileScreen
 import com.corvix.player.ui.screens.IpodMenuScreen
 import com.corvix.player.ui.screens.LibraryScreen
+import com.corvix.player.ui.screens.NokiaXpressMusicSkinScreen
 import com.corvix.player.ui.screens.NowPlayingScreen
 import com.corvix.player.ui.screens.PlaylistsScreen
 import com.corvix.player.ui.screens.SettingsScreen
@@ -211,21 +212,23 @@ fun CorvixShellContent(
             val isIpod = state.appSkin == AppSkin.CLASSIC_IPOD
             val isWinamp = state.appSkin == AppSkin.WINAMP_CLASSIC
             val isSonyEricsson = state.appSkin == AppSkin.SONY_ERICSSON
+            val isNokiaXpress = state.appSkin == AppSkin.NOKIA_XPRESSMUSIC
+            val isFullBleedHardware = isSonyEricsson || isNokiaXpress
             val context = LocalContext.current
             val hostView = LocalView.current
             var showExitDialog by remember { mutableStateOf(false) }
 
-            DisposableEffect(isSonyEricsson) {
+            DisposableEffect(isFullBleedHardware) {
                 val window = (context as? Activity)?.window
                 val controller = if (window != null) WindowCompat.getInsetsController(window, hostView) else null
-                if (isSonyEricsson && controller != null) {
+                if (isFullBleedHardware && controller != null) {
                     controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                     controller.hide(WindowInsetsCompat.Type.statusBars())
                 } else {
                     controller?.show(WindowInsetsCompat.Type.statusBars())
                 }
                 onDispose {
-                    if (isSonyEricsson) {
+                    if (isFullBleedHardware) {
                         controller?.show(WindowInsetsCompat.Type.statusBars())
                     }
                 }
@@ -252,8 +255,8 @@ fun CorvixShellContent(
                     .fillMaxSize()
                     .background(activePalette.backgroundBrush)
             ) {
-                // Animated Liquid Orbs Backdrop (hidden in hardware iPod/Winamp/Sony Ericsson chassis)
-                if (!isIpod && !isWinamp && !isSonyEricsson) {
+                // Animated Liquid Orbs Backdrop (hidden in hardware iPod/Winamp/Sony Ericsson/Nokia chassis)
+                if (!isIpod && !isWinamp && !isFullBleedHardware) {
                     CorvixAmbientOrbs()
                 }
 
@@ -261,7 +264,7 @@ fun CorvixShellContent(
                     modifier = Modifier
                         .fillMaxSize()
                         .then(
-                            if (isSonyEricsson) {
+                            if (isFullBleedHardware) {
                                 Modifier
                             } else if (isIpod || isWinamp || state.currentScreen != AppScreen.NOW_PLAYING) {
                                 Modifier
@@ -394,6 +397,48 @@ fun CorvixShellContent(
                                     SonyEricssonWalkmanSkinScreen(state = state, viewModel = viewModel)
                                 }
                             }
+                        } else if (isNokiaXpress) {
+                            when (state.currentScreen) {
+                                AppScreen.SETTINGS,
+                                AppScreen.WIDGET -> {
+                                    Column(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(Color(0xFF1F1F1F))
+                                                .border(0.8.dp, Color(0xFF3A3A3A))
+                                                .clickable { viewModel.navigate(AppScreen.LIBRARY) }
+                                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = "♫ ← Return to XpressMusic",
+                                                style = font.style(13f, FontWeight.Bold, Color(0xFFE52430))
+                                            )
+                                            Text(
+                                                text = "BACK",
+                                                style = font.style(11.5f, FontWeight.Bold, Color.White)
+                                            )
+                                        }
+                                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                            when (state.currentScreen) {
+                                                AppScreen.SETTINGS -> SettingsScreen(
+                                                    state = state,
+                                                    viewModel = viewModel,
+                                                    onRequestRescanPermission = onRequestRescanPermission,
+                                                    isVisible = true
+                                                )
+                                                AppScreen.WIDGET -> WidgetPreviewScreen(state = state, viewModel = viewModel)
+                                                else -> {}
+                                            }
+                                        }
+                                    }
+                                }
+                                else -> {
+                                    NokiaXpressMusicSkinScreen(state = state, viewModel = viewModel)
+                                }
+                            }
                         } else if (!isIpod) {
                             // Keep all primary tabs mounted in composition so tab taps run in <50ms
                             val primaryTabs = remember {
@@ -501,7 +546,7 @@ fun CorvixShellContent(
                 }
 
                 // Floating Double-Capsule Liquid Glass / App-Shell Bottom Dock
-                val showFloatingDock = !isIpod && !isWinamp && !isSonyEricsson &&
+                val showFloatingDock = !isIpod && !isWinamp && !isFullBleedHardware &&
                     state.currentScreen != AppScreen.NOW_PLAYING &&
                     state.currentScreen != AppScreen.WIDGET
 

@@ -1,5 +1,11 @@
 # Corvix Changelog
 
+## v1.0.8 (Build 9)
+### Apple Music, VLC & Sony Ericsson Skins + Unified Skin Switcher
+- **Three New Player Skins (`AppSkin`):** Added `APPLE_MUSIC` (crimson accents, frosted iOS cards & hairline track rows), `VLC_PLAYER` (cone-orange Material surface & orange controls), and `SONY_ERICSSON` (brushed gunmetal Walkman metallic hardware shell & orange LED highlights).
+- **Full-App Skin Adaptation:** Updated `CorvixTheme`, `GlassComponents` (`GlassSurface`, `GlassPill`, `GlassToggleSwitch`, `CorvixAmbientOrbs`), `FloatingGlassBottomDock` (half-screen Mini-Player + Shuffle pill + 4-tab dock), `LibraryScreen`, `NowPlayingScreen`, `SeekAndEqSliders`, `WidgetPreviewScreen`, and `WelcomeScreen` (onboarding thumbnails) to reflect all 6 skins.
+- **Skin Switcher in Every Skin Settings:** Promoted the **Player Skin** selector (`Liquid Shell`, `Apple Music`, `VLC`, `Sony Ericsson`, `Classic iPod`, `Winamp Classic`) to the top of `SettingsScreen`, gated `Liquid Glass Engine` shader controls to `Liquid Shell`, and added a `SKINS` shortcut in the Winamp sub-screen bar.
+
 ## v1.0.7 (Build 8)
 ### Theme Reactivity, Playback Order, Audio Stability & Compact Mini-Player
 - **Theme-Reactive `Shuffle All` & Song Rows:** Updated `GlassPill(active = true)` and `smokedCrystalBrush` (`LiquidGlass.kt`, `GlassComponents.kt`, `LibraryAndIpodScreens.kt`) so `Shuffle All`, active controls, and song row surfaces visibly adapt across all 9 `GlassThemePreset` styles in Dark, AMOLED, and Light tones.

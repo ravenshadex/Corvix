@@ -1,0 +1,61 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Silver CD peeking right -->
+    <path
+        android:pathData="M30,11 C37.73,11 44,17.27 44,25 C44,32.73 37.73,39 30,39 C22.27,39 16,32.73 16,25 C16,17.27 22.27,11 30,11 Z"
+        android:strokeWidth="1.3"
+        android:strokeColor="#FF475569">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="42"
+                android:endY="37"
+                android:startX="18"
+                android:startY="13"
+                android:type="linear">
+                <item android:color="#FFFFFFFF" android:offset="0" />
+                <item android:color="#FFCBD5E1" android:offset="0.45" />
+                <item android:color="#FFF8FAFC" android:offset="0.72" />
+                <item android:color="#FF94A3B8" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#FF475569"
+        android:pathData="M30,21.5 C31.93,21.5 33.5,23.07 33.5,25 C33.5,26.93 31.93,28.5 30,28.5 C28.07,28.5 26.5,26.93 26.5,25 C26.5,23.07 28.07,21.5 30,21.5 Z" />
+    <!-- Glossy titanium CD jewel case -->
+    <path
+        android:pathData="M6,9 L28,9 C29.1,9 30,9.9 30,11 L30,39 C30,40.1 29.1,41 28,41 L6,41 C4.9,41 4,40.1 4,39 L4,11 C4,9.9 4.9,9 6,9 Z"
+        android:strokeWidth="1.3"
+        android:strokeColor="#FF334155">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="17"
+                android:endY="41"
+                android:startX="17"
+                android:startY="9"
+                android:type="linear">
+                <item android:color="#FFF8FAFC" android:offset="0" />
+                <item android:color="#FFD1D5DB" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Walkman Orange case spine -->
+    <path android:pathData="M6,9 L11.5,9 L11.5,41 L6,41 C4.9,41 4,40.1 4,39 L4,11 C4,9.9 4.9,9 6,9 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="8"
+                android:endY="41"
+                android:startX="8"
+                android:startY="9"
+                android:type="linear">
+                <item android:color="#FFFF9433" android:offset="0" />
+                <item android:color="#FFFF6600" android:offset="0.55" />
+                <item android:color="#FFCC4B00" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

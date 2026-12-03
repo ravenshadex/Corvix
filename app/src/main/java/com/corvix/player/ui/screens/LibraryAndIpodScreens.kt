@@ -57,6 +57,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -72,12 +74,22 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.sp
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -119,6 +131,7 @@ import androidx.compose.ui.unit.dp
 import com.corvix.player.model.AppScreen
 import com.corvix.player.model.LibrarySortOrder
 import com.corvix.player.model.LibraryView
+import com.corvix.player.model.formatSeconds
 import com.corvix.player.model.SheetType
 import com.corvix.player.model.Track
 import com.corvix.player.model.TrackLanguage
@@ -152,7 +165,6 @@ fun IpodMenuScreen(
         IpodListEntry("Artists") { viewModel.setLibraryView(LibraryView.ARTISTS); viewModel.navigate(AppScreen.LIBRARY) },
         IpodListEntry("Albums") { viewModel.setLibraryView(LibraryView.ALBUMS); viewModel.navigate(AppScreen.LIBRARY) },
         IpodListEntry("Songs") { viewModel.setLibraryView(LibraryView.SONGS); viewModel.navigate(AppScreen.LIBRARY) },
-        IpodListEntry("Genres") { viewModel.setLibraryView(LibraryView.GENRES); viewModel.navigate(AppScreen.LIBRARY) },
         IpodListEntry("Folders") { viewModel.navigate(AppScreen.FOLDERS) },
         IpodListEntry("Search") { viewModel.openIpodSearch() },
         IpodListEntry("Now Playing") { viewModel.navigate(AppScreen.NOW_PLAYING) },
@@ -192,10 +204,19 @@ fun LibraryScreen(
     val palette = LocalCorvixPalette.current
     val font = LocalCorvixFont.current
     val metrics = LocalCorvixMetrics.current
+    if (palette.isNeonMood) {
+        NeonMoodLibraryDashboard(
+            state = state,
+            viewModel = viewModel,
+            modifier = modifier
+        )
+        return
+    }
     val searchFocusRequester = remember { FocusRequester() }
     val filteredTracks = state.filteredTracks
     val bottomClearance = when {
         palette.isIpod -> 14.dp
+        palette.isObsidianLux -> 168.dp
         palette.isVlc || palette.isAppleMusic -> 152.dp
         else -> metrics.dockBottomClearance
     }
@@ -206,7 +227,6 @@ fun LibraryScreen(
             LibraryView.SONGS -> emptyList()
             LibraryView.ARTISTS -> filteredTracks.groupBy { it.artist }.toList()
             LibraryView.ALBUMS -> filteredTracks.groupBy { it.album }.toList()
-            LibraryView.GENRES -> filteredTracks.groupBy { it.genre }.toList()
         }
     }
 
@@ -235,7 +255,6 @@ fun LibraryScreen(
                 LibraryView.SONGS -> emptyList()
                 LibraryView.ARTISTS -> ipodTracks.groupBy { it.artist }.toList()
                 LibraryView.ALBUMS -> ipodTracks.groupBy { it.album }.toList()
-                LibraryView.GENRES -> ipodTracks.groupBy { it.genre }.toList()
             }
         }
         val entries = if (state.libraryView == LibraryView.SONGS) {
@@ -431,7 +450,6 @@ fun LibraryScreen(
                                     Triple("Artists", state.libraryView == LibraryView.ARTISTS) { viewModel.setLibraryView(LibraryView.ARTISTS) },
                                     Triple("Albums", state.libraryView == LibraryView.ALBUMS) { viewModel.setLibraryView(LibraryView.ALBUMS) },
                                     Triple("Tracks", state.libraryView == LibraryView.SONGS) { viewModel.setLibraryView(LibraryView.SONGS) },
-                                    Triple("Genres", state.libraryView == LibraryView.GENRES) { viewModel.setLibraryView(LibraryView.GENRES) },
                                     Triple("Playlists", false) { viewModel.navigate(AppScreen.PLAYLISTS) }
                                 )
                                 vlcTabs.forEach { (label, active, onTabClick) ->
@@ -526,55 +544,108 @@ fun LibraryScreen(
                         animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
                         label = "header_search_scale"
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                if (palette.isSonyEricsson) {
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(
-                                                Brush.verticalGradient(listOf(Color(0xFFFF8C00), Color(0xFFFF5500)))
-                                            )
-                                            .padding(horizontal = 7.dp, vertical = 2.dp)
-                                    ) {
-                                        Text("W.", style = font.style(10.5f, FontWeight.ExtraBold, Color.White))
-                                    }
-                                }
+                    if (palette.isObsidianLux) {
+                        val obsBtnBrush = if (palette.isDark) {
+                            Brush.verticalGradient(listOf(Color(0xFF232225), Color(0xFF141416)))
+                        } else {
+                            Brush.verticalGradient(listOf(Color.White, Color(0xFFF3EFE5)))
+                        }
+                        val obsRim = Brush.verticalGradient(
+                            listOf(
+                                if (palette.isDark) Color.White.copy(alpha = 0.24f) else Color.White,
+                                if (palette.isDark) Color.White.copy(alpha = 0.05f) else Color(0x1F000000)
+                            )
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(
-                                    text = if (palette.isSonyEricsson) "Walkman" else "Library",
-                                    style = font.style(26f, FontWeight.Bold, palette.textPrimary)
+                                    text = "LIBRARY",
+                                    style = font.style(24f, FontWeight.SemiBold, palette.textPrimary).copy(letterSpacing = 3.8.sp)
+                                )
+                                Text(
+                                    text = "${state.indexedTrackCount} tracks · On-device lossless",
+                                    style = font.style(12f, FontWeight.Normal, palette.textMuted)
                                 )
                             }
-                            Text("${state.indexedTrackCount} tracks · On device", style = font.style(12.5f, FontWeight.Normal, palette.textMuted))
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .scale(headerIconScale)
+                                    .clip(CircleShape)
+                                    .background(obsBtnBrush, CircleShape)
+                                    .border(1.dp, obsRim, CircleShape)
+                                    .clickable {
+                                        scope.launch {
+                                            listState.animateScrollToItem(1)
+                                            runCatching { searchFocusRequester.requestFocus() }
+                                            keyboardController?.show()
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Search,
+                                    contentDescription = "Search sonic library",
+                                    tint = if (isSearchEngaged) palette.accent else palette.textPrimary,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
                         }
-                        GlassPill(
-                            onClick = {
-                                scope.launch {
-                                    listState.animateScrollToItem(1)
-                                    runCatching { searchFocusRequester.requestFocus() }
-                                    keyboardController?.show()
-                                }
-                            },
-                            active = isSearchEngaged,
-                            modifier = Modifier
-                                .size(44.dp)
-                                .scale(headerIconScale),
-                            padding = PaddingValues(0.dp)
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                Icons.Rounded.Search,
-                                contentDescription = "Search local files",
-                                tint = if (isSearchEngaged) palette.activePillContent else palette.textPrimary,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            Column {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    if (palette.isSonyEricsson) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(
+                                                    Brush.verticalGradient(listOf(Color(0xFFFF8C00), Color(0xFFFF5500)))
+                                                )
+                                                .padding(horizontal = 7.dp, vertical = 2.dp)
+                                        ) {
+                                            Text("W.", style = font.style(10.5f, FontWeight.ExtraBold, Color.White))
+                                        }
+                                    }
+                                    Text(
+                                        text = if (palette.isSonyEricsson) "Walkman" else "Library",
+                                        style = font.style(26f, FontWeight.Bold, palette.textPrimary)
+                                    )
+                                }
+                                Text("${state.indexedTrackCount} tracks · On device", style = font.style(12.5f, FontWeight.Normal, palette.textMuted))
+                            }
+                            GlassPill(
+                                onClick = {
+                                    scope.launch {
+                                        listState.animateScrollToItem(1)
+                                        runCatching { searchFocusRequester.requestFocus() }
+                                        keyboardController?.show()
+                                    }
+                                },
+                                active = isSearchEngaged,
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .scale(headerIconScale),
+                                padding = PaddingValues(0.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Search,
+                                    contentDescription = "Search local files",
+                                    tint = if (isSearchEngaged) palette.activePillContent else palette.textPrimary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -671,6 +742,65 @@ fun LibraryScreen(
                             Text("Sort", style = font.style(14f, FontWeight.SemiBold, amCrimson))
                         }
                     }
+                } else if (palette.isObsidianLux) {
+                    val obsPillBrush = if (palette.isDark) {
+                        Brush.verticalGradient(listOf(Color(0xFF232225), Color(0xFF151517)))
+                    } else {
+                        Brush.verticalGradient(listOf(Color.White, Color(0xFFF3EFE5)))
+                    }
+                    val obsSpecularRim = Brush.verticalGradient(
+                        listOf(
+                            if (palette.isDark) Color.White.copy(alpha = 0.24f) else Color.White,
+                            if (palette.isDark) Color.White.copy(alpha = 0.05f) else Color(0x1F000000)
+                        )
+                    )
+                    val sortDisplay = if (state.librarySortOrder == LibrarySortOrder.DATE_ADDED) {
+                        "Recent"
+                    } else {
+                        state.librarySortOrder.label
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(obsPillBrush, RoundedCornerShape(999.dp))
+                                .border(1.dp, obsSpecularRim, RoundedCornerShape(999.dp))
+                                .clickable { viewModel.shuffleAll() }
+                                .padding(horizontal = 14.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Rounded.Shuffle, null, tint = palette.textPrimary, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Shuffle All", style = font.style(12.5f, FontWeight.SemiBold, palette.textPrimary))
+                        }
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(obsPillBrush, RoundedCornerShape(999.dp))
+                                .border(1.dp, obsSpecularRim, RoundedCornerShape(999.dp))
+                                .clickable { viewModel.openSheet(SheetType.SORT_ORDER) }
+                                .padding(horizontal = 14.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Rounded.SwapVert, null, tint = palette.textMuted, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = "Sort: $sortDisplay",
+                                style = font.style(12f, FontWeight.SemiBold, palette.textPrimary),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Icon(Icons.Rounded.KeyboardArrowDown, null, tint = palette.textMuted, modifier = Modifier.size(16.dp))
+                        }
+                    }
                 } else {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         GlassPill(
@@ -742,6 +872,85 @@ fun LibraryScreen(
                                 }
                             }
                         }
+                    } else if (palette.isObsidianLux) {
+                        val gold = Color(0xFFD4AF37)
+                        val goldBright = Color(0xFFF3D572)
+                        val obsChipBg = if (palette.isDark) {
+                            Brush.verticalGradient(listOf(Color(0xFF1D1D20), Color(0xFF141416)))
+                        } else {
+                            Brush.verticalGradient(listOf(Color(0xFFEBE7DD), Color(0xFFE2DDD1)))
+                        }
+                        val obsActiveBg = Brush.verticalGradient(
+                            if (palette.isDark) listOf(Color(0xFF3A2B12), Color(0xFF1D170B))
+                            else listOf(gold.copy(alpha = 0.28f), gold.copy(alpha = 0.16f))
+                        )
+                        val obsTabs = listOf(
+                            Triple("Songs", state.libraryView == LibraryView.SONGS) { viewModel.setLibraryView(LibraryView.SONGS) },
+                            Triple("Artists", state.libraryView == LibraryView.ARTISTS) { viewModel.setLibraryView(LibraryView.ARTISTS) },
+                            Triple("Albums", state.libraryView == LibraryView.ALBUMS) { viewModel.setLibraryView(LibraryView.ALBUMS) },
+                            Triple("Neuro-Playlists", false) {
+                                if (state.playlists.isEmpty()) viewModel.autoCreateSmartPlaylists()
+                                viewModel.navigate(AppScreen.PLAYLISTS)
+                            }
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            obsTabs.forEach { (label, active, onTabClick) ->
+                                Box(
+                                    modifier = Modifier
+                                        .then(
+                                            if (active) {
+                                                Modifier.drawBehind {
+                                                    drawCircle(
+                                                        brush = Brush.radialGradient(
+                                                            listOf(gold.copy(alpha = 0.34f), Color.Transparent)
+                                                        ),
+                                                        radius = size.maxDimension * 0.72f,
+                                                        center = center
+                                                    )
+                                                }
+                                            } else Modifier
+                                        )
+                                        .height(35.dp)
+                                        .clip(CircleShape)
+                                        .background(if (active) obsActiveBg else obsChipBg, CircleShape)
+                                        .border(
+                                            1.dp,
+                                            if (active) {
+                                                Brush.verticalGradient(listOf(goldBright, gold.copy(alpha = 0.7f)))
+                                            } else {
+                                                Brush.verticalGradient(
+                                                    listOf(
+                                                        if (palette.isDark) Color.White.copy(alpha = 0.16f) else Color(0x22000000),
+                                                        if (palette.isDark) Color.White.copy(alpha = 0.04f) else Color(0x0F000000)
+                                                    )
+                                                )
+                                            },
+                                            CircleShape
+                                        )
+                                        .clickable { onTabClick() }
+                                        .padding(horizontal = 15.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = font.style(
+                                            sizeSp = 12f,
+                                            weight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                            color = if (active) {
+                                                if (palette.isDark) Color.White else Color(0xFF121214)
+                                            } else {
+                                                if (palette.isDark) Color(0xFFD4D4D8) else Color(0xFF4B4B55)
+                                            }
+                                        )
+                                    )
+                                }
+                            }
+                        }
                     } else {
                         Row(
                             modifier = Modifier
@@ -749,7 +958,7 @@ fun LibraryScreen(
                                 .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            LibraryView.entries.filter { it != LibraryView.GENRES }.forEach { view ->
+                            LibraryView.entries.forEach { view ->
                                 val active = state.libraryView == view
                                 GlassPill(
                                     onClick = { viewModel.setLibraryView(view) },
@@ -799,6 +1008,8 @@ fun LibraryScreen(
                     val headingTitle = when {
                         palette.isAppleMusic && isSearching -> "Search Results · ${state.libraryView.heading}"
                         palette.isAppleMusic -> state.libraryView.heading
+                        palette.isObsidianLux && isSearching -> "SEARCH RESULTS"
+                        palette.isObsidianLux && state.libraryView == LibraryView.SONGS -> "ALL SONGS"
                         isSearching -> "SEARCH RESULTS · ${state.libraryView.heading.uppercase()}"
                         else -> state.libraryView.heading.uppercase()
                     }
@@ -812,7 +1023,7 @@ fun LibraryScreen(
                                 palette.isAppleMusic -> palette.textPrimary
                                 else -> palette.textMuted
                             }
-                        )
+                        ).let { if (palette.isObsidianLux) it.copy(letterSpacing = 1.8.sp) else it }
                     )
                     AnimatedContent(
                         targetState = filteredTracks.size,
@@ -868,7 +1079,7 @@ fun LibraryScreen(
                                     isActive = isActive,
                                     isPlaying = state.isPlaying,
                                     ipodHighlighted = palette.isIpod && item.index == state.ipodFocusIndex,
-                                    onClick = { viewModel.playTrackById(track.id) },
+                                    onClick = { viewModel.playTrackById(track.id, queueTrackIds = filteredTracks.map { it.id }) },
                                     onLongClick = { viewModel.openTrackActions(track.id) },
                                     onAddToQueue = { viewModel.addToQueue(track.id) },
                                     onEditTags = {
@@ -907,7 +1118,7 @@ fun LibraryScreen(
                                 )
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(16.dp))
-                                .clickable { viewModel.playTrackById(firstTrack.id) }
+                                .clickable { viewModel.playTrackById(firstTrack.id, queueTrackIds = items.map { it.id }) }
                                 .padding(horizontal = 8.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
@@ -929,7 +1140,7 @@ fun LibraryScreen(
                                 }
                             }
                             GlassPill(
-                                onClick = { viewModel.playTrackById(firstTrack.id) },
+                                onClick = { viewModel.playTrackById(firstTrack.id, queueTrackIds = items.map { it.id }) },
                                 padding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                             ) {
                                 Text("Play ›", style = font.style(10.5f, FontWeight.SemiBold, palette.textPrimary))
@@ -999,7 +1210,7 @@ private fun LivelyLibrarySearchBar(
             "Search songs, artists, albums...",
             "Try artist + title together...",
             "Filter by FLAC, WAV, MP3...",
-            "Search language or genre..."
+            "Search your offline library..."
         )
     }
     var hintIndex by remember { mutableIntStateOf(0) }
@@ -1048,6 +1259,7 @@ private fun LivelyLibrarySearchBar(
             ) {
                 if (query.isEmpty()) {
                     val activeHint = when {
+                        palette.isObsidianLux -> "Search sonic library..."
                         palette.isVlc -> "Search songs, artists, albums..."
                         palette.isAppleMusic -> "Try artist + title together..."
                         isFocused -> "Type title, artist, album, format..."
@@ -1152,18 +1364,40 @@ private fun LivelyLibrarySearchBar(
                 }
             )
     ) {
-        if (palette.isVlc || palette.isAppleMusic) {
-            val flatSearchBg = when {
-                palette.isAppleMusic -> if (palette.isDark) Color(0xFF1C1C1E) else Color(0xFFF2F2F7)
-                palette.isDark -> Color(0xFF232326)
-                else -> Color(0xFFF1F3F4)
+        if (palette.isVlc || palette.isAppleMusic || palette.isObsidianLux) {
+            val obsSpecularBorder = if (palette.isObsidianLux && !isActive) {
+                Brush.verticalGradient(
+                    listOf(
+                        if (palette.isDark) Color.White.copy(alpha = 0.20f) else Color(0x22000000),
+                        if (palette.isDark) Color.White.copy(alpha = 0.05f) else Color(0x0D000000)
+                    )
+                )
+            } else {
+                null
+            }
+            val flatSearchBrush = when {
+                palette.isObsidianLux && palette.isDark -> Brush.verticalGradient(listOf(Color(0xFF1F1F21), Color(0xFF141416)))
+                palette.isObsidianLux -> Brush.verticalGradient(listOf(Color.White, Color(0xFFF6F4EE)))
+                palette.isAppleMusic -> Brush.verticalGradient(
+                    if (palette.isDark) listOf(Color(0xFF1C1C1E), Color(0xFF1C1C1E))
+                    else listOf(Color(0xFFF2F2F7), Color(0xFFF2F2F7))
+                )
+                palette.isDark -> Brush.verticalGradient(listOf(Color(0xFF232326), Color(0xFF232326)))
+                else -> Brush.verticalGradient(listOf(Color(0xFFF1F3F4), Color(0xFFF1F3F4)))
             }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(if (palette.isAppleMusic) 44.dp else 48.dp)
+                    .height(if (palette.isAppleMusic) 44.dp else 46.dp)
                     .clip(RoundedCornerShape(searchContainerCorner))
-                    .background(flatSearchBg)
+                    .background(flatSearchBrush, RoundedCornerShape(searchContainerCorner))
+                    .then(
+                        if (obsSpecularBorder != null) {
+                            Modifier.border(1.dp, obsSpecularBorder, RoundedCornerShape(searchContainerCorner))
+                        } else {
+                            Modifier
+                        }
+                    )
                     .padding(horizontal = 14.dp)
             ) {
                 SearchBarInnerContent()
@@ -1306,7 +1540,9 @@ private fun RecentlyPlayedCoverflow(
         } else {
             Text(
                 text = "RECENTLY PLAYED",
-                style = font.style(11.5f, FontWeight.SemiBold, palette.textMuted)
+                style = font.style(11.5f, FontWeight.SemiBold, palette.textMuted).let {
+                    if (palette.isObsidianLux) it.copy(letterSpacing = 1.8.sp) else it
+                }
             )
         }
 
@@ -1314,11 +1550,24 @@ private fun RecentlyPlayedCoverflow(
             modifier = Modifier.fillMaxWidth(),
             contentAlignment = Alignment.Center
         ) {
-            val cardSize = (maxWidth * 0.44f).coerceIn(142.dp, 188.dp)
+            val cardSize = if (palette.isObsidianLux) {
+                (maxWidth * 0.50f).coerceIn(184.dp, 200.dp)
+            } else {
+                (maxWidth * 0.44f).coerceIn(142.dp, 188.dp)
+            }
             val sidePad = ((maxWidth - cardSize) / 2f).coerceAtLeast(60.dp)
 
-            // Ambient glass glow behind center card (Liquid Shell only)
-            if (palette.isLiquidShell) {
+            // Flowing 3D golden-green harmonic wave mesh aura behind center card (Obsidian Gold)
+            if (palette.isObsidianLux) {
+                val focusedTrack = tracks.getOrNull(activeIdx)
+                val reactiveTint = focusedTrack?.primaryColor ?: Color(0xFFD4AF37)
+                ObsidianHarmonicWaveAura(
+                    reactiveColor = reactiveTint,
+                    isDark = palette.isDark,
+                    modifier = Modifier.size(cardSize * 1.56f)
+                )
+            } else if (palette.isLiquidShell) {
+                // Ambient glass glow behind center card (Liquid Shell only)
                 Box(
                     modifier = Modifier
                         .size(cardSize * 1.25f)
@@ -1339,17 +1588,21 @@ private fun RecentlyPlayedCoverflow(
                 state = pagerState,
                 beyondViewportPageCount = 2,
                 contentPadding = PaddingValues(horizontal = sidePad),
-                pageSpacing = (-10).dp,
+                pageSpacing = if (palette.isObsidianLux) (-16).dp else (-10).dp,
                 modifier = Modifier.fillMaxWidth()
             ) { page ->
                 val track = tracks[page % count]
                 val rawOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
                 val absOffset = rawOffset.absoluteValue
-                val cardScale = lerp(1.0f, 0.76f, absOffset.coerceIn(0f, 1.4f))
-                val cardAlpha = lerp(1.0f, 0.56f, absOffset.coerceIn(0f, 1.5f))
+                val cardScale = lerp(1.0f, if (palette.isObsidianLux) 0.80f else 0.76f, absOffset.coerceIn(0f, 1.4f))
+                val cardAlpha = lerp(1.0f, if (palette.isObsidianLux) 0.68f else 0.56f, absOffset.coerceIn(0f, 1.5f))
                 val tiltDeg = (-rawOffset * 26f).coerceIn(-36f, 36f)
                 val isCenter = absOffset < 0.35f
-                val cardCorner = if (palette.isAppleMusic || palette.isVlc) 12.dp else 24.dp
+                val cardCorner = when {
+                    palette.isObsidianLux -> 16.dp
+                    palette.isAppleMusic || palette.isVlc -> 12.dp
+                    else -> 24.dp
+                }
 
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -1369,9 +1622,18 @@ private fun RecentlyPlayedCoverflow(
                             .size(cardSize)
                             .clip(RoundedCornerShape(cardCorner))
                             .border(
-                                width = if (isCenter && !palette.isAppleMusic) 1.5.dp else 0.8.dp,
-                                color = if (palette.isAppleMusic) Color.White.copy(alpha = 0.12f)
-                                else if (isCenter) Color.White.copy(alpha = 0.55f) else palette.surfaceBorder,
+                                width = when {
+                                    palette.isObsidianLux && isCenter -> 1.2.dp
+                                    isCenter && !palette.isAppleMusic -> 1.5.dp
+                                    else -> 0.8.dp
+                                },
+                                color = when {
+                                    palette.isObsidianLux && isCenter -> Color(0xFFD4AF37).copy(alpha = 0.55f)
+                                    palette.isObsidianLux -> Color.White.copy(alpha = 0.10f)
+                                    palette.isAppleMusic -> Color.White.copy(alpha = 0.12f)
+                                    isCenter -> Color.White.copy(alpha = 0.55f)
+                                    else -> palette.surfaceBorder
+                                },
                                 shape = RoundedCornerShape(cardCorner)
                             )
                             .combinedClickable(
@@ -1395,6 +1657,18 @@ private fun RecentlyPlayedCoverflow(
                             showBorder = false,
                             modifier = Modifier.fillMaxSize()
                         )
+                        // Soft dark vignette on angled side cards in Obsidian Lux
+                        if (palette.isObsidianLux && !isCenter) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(
+                                        Brush.radialGradient(
+                                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.45f))
+                                        )
+                                    )
+                            )
+                        }
                         // Curved top specular sheen on bezel
                         Box(
                             modifier = Modifier
@@ -1407,14 +1681,14 @@ private fun RecentlyPlayedCoverflow(
                                     )
                                 )
                         )
-                        // Glossy Liquid Glass center play button
+                        // Faint circular play icon overlay on center card
                         if (isCenter) {
                             Box(
                                 modifier = Modifier
-                                    .size(46.dp)
+                                    .size(48.dp)
                                     .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.20f), CircleShape)
-                                    .border(1.2.dp, Color.White.copy(alpha = 0.65f), CircleShape),
+                                    .background(Color.White.copy(alpha = if (palette.isObsidianLux) 0.16f else 0.20f), CircleShape)
+                                    .border(1.1.dp, Color.White.copy(alpha = if (palette.isObsidianLux) 0.42f else 0.65f), CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -1427,39 +1701,41 @@ private fun RecentlyPlayedCoverflow(
                         }
                     }
 
-                    // True alpha fade-away mirror reflection (no solid box)
-                    Box(
-                        modifier = Modifier
-                            .width(cardSize)
-                            .height(26.dp)
-                            .graphicsLayer {
-                                compositingStrategy = CompositingStrategy.Offscreen
-                            }
-                            .drawWithContent {
-                                drawContent()
-                                drawRect(
-                                    brush = Brush.verticalGradient(
-                                        listOf(
-                                            Color.White.copy(alpha = if (isCenter) 0.40f else 0.20f),
-                                            Color.Transparent
-                                        )
-                                    ),
-                                    blendMode = BlendMode.DstIn
-                                )
-                            }
-                    ) {
+                    // True alpha fade-away mirror reflection (Liquid Shell)
+                    if (!palette.isObsidianLux) {
                         Box(
                             modifier = Modifier
-                                .size(cardSize)
-                                .graphicsLayer { scaleY = -1f }
+                                .width(cardSize)
+                                .height(26.dp)
+                                .graphicsLayer {
+                                    compositingStrategy = CompositingStrategy.Offscreen
+                                }
+                                .drawWithContent {
+                                    drawContent()
+                                    drawRect(
+                                        brush = Brush.verticalGradient(
+                                            listOf(
+                                                Color.White.copy(alpha = if (isCenter) 0.40f else 0.20f),
+                                                Color.Transparent
+                                            )
+                                        ),
+                                        blendMode = BlendMode.DstIn
+                                    )
+                                }
                         ) {
-                            ArtworkBox(
-                                artStyle = track.artStyle,
-                                track = track,
-                                cornerRadius = 20.dp,
-                                showBorder = false,
-                                modifier = Modifier.fillMaxSize()
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(cardSize)
+                                    .graphicsLayer { scaleY = -1f }
+                            ) {
+                                ArtworkBox(
+                                    artStyle = track.artStyle,
+                                    track = track,
+                                    cornerRadius = 20.dp,
+                                    showBorder = false,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
                         }
                     }
                 }
@@ -1500,20 +1776,29 @@ private fun RecentlyPlayedCoverflow(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val dotCount = if (palette.isAppleMusic) tracks.size.coerceAtMost(5) else tracks.size
-                val activeDot = if (palette.isAppleMusic && dotCount > 0) activeIdx % dotCount else activeIdx
+                val dotCount = if (palette.isAppleMusic || palette.isObsidianLux) tracks.size.coerceAtMost(6) else tracks.size
+                val activeDot = if ((palette.isAppleMusic || palette.isObsidianLux) && dotCount > 0) activeIdx % dotCount else activeIdx
                 repeat(dotCount) { idx ->
                     val selected = idx == activeDot
                     Box(
                         modifier = Modifier
                             .padding(horizontal = if (palette.isAppleMusic) 4.dp else 3.dp)
-                            .width(if (palette.isAppleMusic) 6.dp else if (selected) 18.dp else 5.dp)
+                            .width(
+                                when {
+                                    palette.isAppleMusic -> 6.dp
+                                    palette.isObsidianLux -> if (selected) 22.dp else 5.dp
+                                    selected -> 18.dp
+                                    else -> 5.dp
+                                }
+                            )
                             .height(if (palette.isAppleMusic) 6.dp else 5.dp)
                             .clip(CircleShape)
                             .background(
                                 when {
                                     palette.isAppleMusic && selected -> palette.textPrimary
                                     palette.isAppleMusic -> if (palette.isDark) Color(0xFF3A3A3C) else Color(0xFFC7C7CC)
+                                    palette.isObsidianLux && selected -> if (palette.isDark) Color.White else Color(0xFF121214)
+                                    palette.isObsidianLux -> if (palette.isDark) Color(0xFF3F3F46) else Color(0xFFD4D0C5)
                                     selected -> Color.White
                                     else -> Color.White.copy(alpha = 0.25f)
                                 }
@@ -1556,13 +1841,68 @@ private fun BoxlessTrackRow(
     val subColor = if (palette.isIpod && useActiveBg) Color.White.copy(alpha = 0.88f) else palette.textMuted
 
     val rowCorner = when {
+        palette.isObsidianLux -> 14.dp
         palette.isSonyEricsson -> 8.dp
         palette.isVlc -> 10.dp
         palette.isAppleMusic -> 12.dp
         else -> 18.dp
     }
     val rowShape = RoundedCornerShape(rowCorner)
-    val rowModifier = if (palette.isLiquidShell) {
+    val rowModifier = if (palette.isObsidianLux) {
+        val gold = Color(0xFFD4AF37)
+        val goldBright = Color(0xFFF3D572)
+        val obsBgBrush = if (isActive) {
+            if (palette.isDark) {
+                Brush.horizontalGradient(
+                    0f to Color(0xFF3A2A10),
+                    0.35f to Color(0xFF281D0C),
+                    0.75f to Color(0xFF2B1F0D),
+                    1f to Color(0xFF422F11)
+                )
+            } else {
+                Brush.horizontalGradient(listOf(gold.copy(alpha = 0.24f), gold.copy(alpha = 0.12f), gold.copy(alpha = 0.22f)))
+            }
+        } else {
+            if (palette.isDark) {
+                Brush.verticalGradient(listOf(Color(0xFF19191C), Color(0xFF131315)))
+            } else {
+                Brush.verticalGradient(listOf(Color.White, Color(0xFFF6F4EE)))
+            }
+        }
+        val obsBorderBrush = if (isActive) {
+            Brush.verticalGradient(listOf(goldBright.copy(alpha = 0.80f), gold.copy(alpha = 0.36f)))
+        } else {
+            Brush.verticalGradient(
+                listOf(
+                    if (palette.isDark) Color.White.copy(alpha = 0.15f) else Color(0x22000000),
+                    if (palette.isDark) Color.White.copy(alpha = 0.03f) else Color(0x0A000000)
+                )
+            )
+        }
+        modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp)
+            .then(
+                if (isActive && palette.isDark) {
+                    Modifier.drawBehind {
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(
+                                listOf(gold.copy(alpha = 0.18f), Color.Transparent)
+                            ),
+                            cornerRadius = CornerRadius(18.dp.toPx(), 18.dp.toPx())
+                        )
+                    }
+                } else Modifier
+            )
+            .clip(rowShape)
+            .background(obsBgBrush, rowShape)
+            .border(1.dp, obsBorderBrush, rowShape)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+    } else if (palette.isLiquidShell) {
         modifier
             .fillMaxWidth()
             .liquidGlassSurface(
@@ -1655,7 +1995,7 @@ private fun BoxlessTrackRow(
                     }
                 } else {
                     Text(
-                        text = trackNumber.toString(),
+                        text = if (palette.isObsidianLux) trackNumber.toString().padStart(2, '0') else trackNumber.toString(),
                         style = font.style(11.5f, FontWeight.SemiBold, if (isActive) palette.accentText else palette.textMuted, mono = !palette.isAppleMusic),
                         modifier = Modifier.width(26.dp)
                     )
@@ -1664,13 +2004,14 @@ private fun BoxlessTrackRow(
                     artStyle = track.artStyle,
                     track = track,
                     cornerRadius = when {
+                        palette.isObsidianLux -> 10.dp
                         palette.isSonyEricsson -> 6.dp
                         palette.isVlc || palette.isAppleMusic -> 8.dp
                         else -> 12.dp
                     },
                     showBorder = !palette.isAppleMusic,
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(if (palette.isObsidianLux) 46.dp else 48.dp)
                         .then(
                             if (palette.isAppleMusic) {
                                 Modifier
@@ -1680,6 +2021,7 @@ private fun BoxlessTrackRow(
                                     if (isActive && !palette.isLiquidShell) palette.accent.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.25f),
                                     RoundedCornerShape(
                                         when {
+                                            palette.isObsidianLux -> 10.dp
                                             palette.isSonyEricsson -> 6.dp
                                             palette.isVlc -> 8.dp
                                             else -> 12.dp
@@ -1695,13 +2037,20 @@ private fun BoxlessTrackRow(
                         style = font.style(
                             sizeSp = if (palette.isAppleMusic) 14f else 13.5f,
                             weight = FontWeight.SemiBold,
-                            color = titleColor
+                            color = if (palette.isObsidianLux && isActive) palette.textPrimary else titleColor
                         ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    val cleanFormat = track.formatLabel.removeSuffix(" · Offline").trim().ifBlank { track.shortFormat }
+                    val qualityLabel = when {
+                        palette.isAppleMusic -> track.artist
+                        palette.isObsidianLux && isActive -> "${track.artist} · Lossless ${track.shortFormat}"
+                        palette.isObsidianLux -> "${track.artist} · $cleanFormat"
+                        else -> "${track.artist} · ${track.shortFormat}"
+                    }
                     Text(
-                        text = if (palette.isAppleMusic) track.artist else "${track.artist} · ${track.shortFormat}",
+                        text = qualityLabel,
                         style = font.style(12f, FontWeight.Normal, subColor),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -1714,13 +2063,20 @@ private fun BoxlessTrackRow(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(start = 6.dp)
             ) {
-                if (isActive && !palette.isAppleMusic) {
+                if (isActive && !palette.isAppleMusic && !palette.isObsidianLux) {
                     PlayingEqBars(
                         isPlaying = isPlaying,
                         barColor = if (palette.isIpod) Color.White else palette.eqBarColor
                     )
                 }
                 when {
+                    palette.isObsidianLux -> {
+                        ObsidianTrackWaveform(
+                            active = isActive,
+                            isPlaying = isPlaying,
+                            modifier = Modifier.size(width = if (isActive) 48.dp else 30.dp, height = 22.dp)
+                        )
+                    }
                     palette.isAppleMusic -> {
                         Box(
                             modifier = Modifier
@@ -1819,5 +2175,555 @@ private fun VlcTrafficConeIcon(modifier: Modifier = Modifier) {
             close()
         }
         drawPath(stripe2, Color.White)
+    }
+}
+
+@Composable
+private fun ObsidianHarmonicWaveAura(
+    reactiveColor: Color,
+    isDark: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val inf = rememberInfiniteTransition(label = "obsidian_harmonic_aura")
+    val phase by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 8200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "harmonic_phase"
+    )
+    val gold = Color(0xFFD4AF37)
+    val champagne = Color(0xFFF3DE96)
+    val sageGreen = Color(0xFFA7CB6E)
+    Canvas(modifier = modifier) {
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val baseR = size.minDimension * 0.345f
+        // Rich warm golden-green harmonic backlight glow behind center artwork
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    champagne.copy(alpha = if (isDark) 0.40f else 0.24f),
+                    sageGreen.copy(alpha = if (isDark) 0.28f else 0.16f),
+                    reactiveColor.copy(alpha = if (isDark) 0.14f else 0.08f),
+                    Color.Transparent
+                ),
+                center = center,
+                radius = size.minDimension * 0.50f
+            ),
+            radius = size.minDimension * 0.50f,
+            center = center
+        )
+
+        // Multi-strand 3D woven harmonic wave mesh surrounding the center square art
+        val filamentCount = 22
+        val steps = 84
+        for (f in 0 until filamentCount) {
+            val t = f.toFloat() / (filamentCount - 1).coerceAtLeast(1)
+            val path = Path()
+            val radiusBias = baseR * (0.96f + 0.20f * t)
+            val amp = baseR * (0.055f + 0.045f * sin(t * PI.toFloat()))
+            val freq = if (f % 2 == 0) 4f else 6f
+            val strandShift = f * 0.24f
+            for (s in 0..steps) {
+                val theta = (s.toFloat() / steps) * (2f * PI.toFloat())
+                val lobe = sin(theta * freq + phase + strandShift) * 0.65f +
+                    cos(theta * 3f - phase * 0.7f + strandShift * 0.6f) * 0.35f
+                val r = radiusBias + amp * lobe
+                val x = center.x + r * cos(theta)
+                val y = center.y + r * sin(theta)
+                if (s == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            path.close()
+            val strokeAlpha = (0.09f + 0.16f * sin(t * PI.toFloat())).coerceIn(0.08f, 0.28f)
+            val strokeColor = when (f % 3) {
+                0 -> champagne.copy(alpha = strokeAlpha)
+                1 -> sageGreen.copy(alpha = strokeAlpha * 0.92f)
+                else -> gold.copy(alpha = strokeAlpha * 0.85f)
+            }
+            drawPath(
+                path = path,
+                color = strokeColor,
+                style = Stroke(width = 0.85.dp.toPx(), cap = StrokeCap.Round)
+            )
+        }
+    }
+}
+
+@Composable
+private fun ObsidianTrackWaveform(
+    active: Boolean,
+    isPlaying: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val inf = rememberInfiniteTransition(label = "obsidian_track_wave")
+    val wavePhase by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "wave_phase"
+    )
+    val palette = LocalCorvixPalette.current
+    val gold = Color(0xFFD4AF37)
+    val goldBright = Color(0xFFF6DF89)
+    val inactiveColor = if (palette.isDark) Color(0xFF71717A) else Color(0xFF9CA3AF)
+    Canvas(modifier = modifier) {
+        if (active) {
+            // Mirrored golden harmonic wave burst around luminous spine
+            val filaments = 23
+            val midY = size.height / 2f
+            drawLine(
+                brush = Brush.horizontalGradient(
+                    listOf(Color.Transparent, goldBright.copy(alpha = 0.75f), goldBright, goldBright.copy(alpha = 0.75f), Color.Transparent)
+                ),
+                start = Offset(0f, midY),
+                end = Offset(size.width, midY),
+                strokeWidth = 1.dp.toPx()
+            )
+            for (i in 0 until filaments) {
+                val u = i.toFloat() / (filaments - 1)
+                val x = u * size.width
+                val bell = sin(u * PI.toFloat()).let { it * it }
+                val motion = if (isPlaying) 0.55f + 0.45f * sin(wavePhase * 1.4f + u * 6.5f) else 0.72f + 0.28f * sin(u * 9.5f)
+                val halfH = (size.height * 0.48f * bell * motion).coerceAtLeast(0.8f)
+                val alpha = (0.30f + 0.70f * bell).coerceIn(0.25f, 1f)
+                drawLine(
+                    brush = Brush.verticalGradient(
+                        listOf(
+                            gold.copy(alpha = alpha * 0.25f),
+                            goldBright.copy(alpha = alpha),
+                            gold.copy(alpha = alpha * 0.25f)
+                        ),
+                        startY = midY - halfH,
+                        endY = midY + halfH
+                    ),
+                    start = Offset(x, midY - halfH),
+                    end = Offset(x, midY + halfH),
+                    strokeWidth = 1.15.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+            }
+        } else {
+            // Crisp minimal 9-bar symmetric gray acoustic glyph
+            val bars = 9
+            val barW = 1.5.dp.toPx()
+            val gap = (size.width - bars * barW) / (bars - 1).coerceAtLeast(1)
+            val heights = floatArrayOf(0.24f, 0.40f, 0.62f, 0.85f, 0.54f, 0.96f, 0.60f, 0.36f, 0.22f)
+            for (i in 0 until bars) {
+                val barH = size.height * 0.76f * heights[i]
+                val x = i * (barW + gap)
+                val y = (size.height - barH) / 2f
+                drawRoundRect(
+                    color = inactiveColor,
+                    topLeft = Offset(x, y),
+                    size = Size(barW, barH),
+                    cornerRadius = CornerRadius(barW / 2f, barW / 2f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NeonMoodLibraryDashboard(
+    state: CorvixUiState,
+    viewModel: CorvixViewModel,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalCorvixPalette.current
+    val font = LocalCorvixFont.current
+    val metrics = LocalCorvixMetrics.current
+    val tracks = state.tracks
+    val current = state.currentTrack
+    val elapsedSec by viewModel.elapsedSecFlow.collectAsState()
+    val dur = current.durationSec.coerceAtLeast(1)
+    val frac = (elapsedSec.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
+    val neon = Color(0xFFEAFF00)
+
+    val moodGradient = remember(current.id) {
+        when ((current.id % 4L).toInt()) {
+            0 -> listOf(Color(0xFF7A121C), Color(0xFF3B080D), Color(0xFF140406)) // Crimson Mood
+            1 -> listOf(Color(0xFF8C5327), Color(0xFF3D210D), Color(0xFF120904)) // Porcelain Amber
+            2 -> listOf(Color(0xFF4A1D96), Color(0xFF240B52), Color(0xFF0E0521)) // Midnight Violet
+            else -> listOf(Color(0xFF6B1D7A), Color(0xFF2D0A38), Color(0xFF120418)) // Electric Purple
+        }
+    }
+
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color(0xFF050505))
+            .statusBarsPadding(),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = 12.dp,
+            bottom = metrics.dockBottomClearance
+        ),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // 1. Logo-Free Top Header & Greeting Row
+        item(key = "nm_header") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF1A1A1A))
+                            .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ArtworkBox(
+                            artStyle = current.artStyle,
+                            track = current,
+                            cornerRadius = 18.dp,
+                            showBorder = false,
+                            showPlayIcon = false,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Hey, ", style = font.style(16f, FontWeight.Normal, Color(0xFF8E8E93)))
+                        Text("Listener", style = font.style(16f, FontWeight.Medium, Color.White))
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF141414))
+                            .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape)
+                            .clickable { viewModel.navigate(AppScreen.FOLDERS) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.Search, "Search", tint = Color.White, modifier = Modifier.size(18.dp))
+                    }
+                    Box(
+                        modifier = Modifier
+                            .height(40.dp)
+                            .clip(CircleShape)
+                            .background(neon)
+                            .clickable { viewModel.navigate(AppScreen.PLAYLISTS) }
+                            .padding(horizontal = 18.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("Chart", style = font.style(13f, FontWeight.Bold, Color(0xFF050505)))
+                    }
+                }
+            }
+        }
+
+        // 2. Hero Adaptive Player Card (32dp radius)
+        item(key = "nm_hero") {
+            val isLiked = current.id in state.likedTrackIds
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(32.dp))
+                    .background(Brush.radialGradient(moodGradient))
+                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(32.dp))
+                    .clickable { viewModel.navigate(AppScreen.NOW_PLAYING) }
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = current.artist,
+                            style = font.style(13f, FontWeight.Normal, Color.White.copy(alpha = 0.72f)),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = current.title,
+                            style = font.style(18f, FontWeight.Medium, Color.White),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.32f))
+                            .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape)
+                            .clickable { viewModel.toggleLike() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (isLiked) "♥" else "♡",
+                            style = font.style(16f, FontWeight.Medium, if (isLiked) neon else Color.White)
+                        )
+                    }
+                }
+
+                // Custom Neon Progress Scrubber + dotted remaining track
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(14.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val midY = size.height / 2f
+                            val thumbX = (size.width * frac).coerceIn(5.dp.toPx(), size.width - 5.dp.toPx())
+                            drawLine(
+                                color = neon,
+                                start = Offset(0f, midY),
+                                end = Offset(thumbX, midY),
+                                strokeWidth = 2.dp.toPx(),
+                                cap = StrokeCap.Round
+                            )
+                            var dotX = thumbX + 6.dp.toPx()
+                            while (dotX < size.width) {
+                                drawCircle(
+                                    color = Color.White.copy(alpha = 0.25f),
+                                    radius = 1.1.dp.toPx(),
+                                    center = Offset(dotX, midY)
+                                )
+                                dotX += 5.dp.toPx()
+                            }
+                            drawCircle(
+                                color = neon.copy(alpha = 0.35f),
+                                radius = 9.dp.toPx(),
+                                center = Offset(thumbX, midY)
+                            )
+                            drawCircle(
+                                color = neon,
+                                radius = 5.dp.toPx(),
+                                center = Offset(thumbX, midY)
+                            )
+                        }
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(formatSeconds(elapsedSec), style = font.style(11f, FontWeight.Normal, Color.White.copy(alpha = 0.72f), mono = true))
+                        Text(formatSeconds(dur), style = font.style(11f, FontWeight.Normal, Color.White.copy(alpha = 0.72f), mono = true))
+                    }
+                }
+
+                // Playback Controls Row: Shuffle (48dp), Play/Pause (88x52dp), Repeat (48dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.32f))
+                            .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape)
+                            .clickable { viewModel.toggleShuffle() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Rounded.Shuffle,
+                            "Shuffle",
+                            tint = if (state.isShuffle) neon else Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .width(88.dp)
+                            .height(52.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.36f))
+                            .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape)
+                            .clickable { viewModel.togglePlay() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (state.isPlaying) "❚❚" else "▶",
+                            style = font.style(16f, FontWeight.Bold, if (state.isPlaying) neon else Color.White)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.32f))
+                            .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape)
+                            .clickable { viewModel.cycleRepeat() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Rounded.SwapVert,
+                            "Repeat",
+                            tint = if (state.repeatMode != com.corvix.player.model.RepeatMode.OFF) neon else Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // 3. Horizontal Mood/Album Carousel (140x140dp, 26dp radius)
+        item(key = "nm_carousel") {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(tracks.take(10), key = { "nm_card_${it.id}" }) { item ->
+                    val liked = item.id in state.likedTrackIds
+                    Box(
+                        modifier = Modifier
+                            .size(140.dp)
+                            .clip(RoundedCornerShape(26.dp))
+                            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(26.dp))
+                            .clickable { viewModel.playTrackById(item.id) }
+                    ) {
+                        ArtworkBox(
+                            artStyle = item.artStyle,
+                            track = item,
+                            cornerRadius = 26.dp,
+                            showBorder = false,
+                            showPlayIcon = false,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Text(
+                            text = if (liked) "♥" else "♡",
+                            style = font.style(15f, FontWeight.Medium, if (liked) neon else Color.White),
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(10.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // 4. Favourite Playlist Card (#121212, 28dp radius)
+        item(key = "nm_fav_card") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(Color(0xFF121212))
+                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(28.dp))
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Favourite playlist", style = font.style(16f, FontWeight.Medium, Color.White))
+                    Text("${state.likedTrackIds.size} Tracks", style = font.style(12f, FontWeight.Normal, Color(0xFF6E6E73)))
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Color(0xFF1F1F1F))
+                            .clickable { viewModel.navigate(AppScreen.PLAYLISTS) }
+                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                    ) {
+                        Text("Go to playlist", style = font.style(12.5f, FontWeight.Medium, Color.White))
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF1F1F1F))
+                            .clickable { viewModel.shuffleAll() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.PlayArrow, "Play", tint = Color.White, modifier = Modifier.size(20.dp))
+                    }
+                }
+            }
+        }
+
+        // 5. Tracklist Rows (#111111, 20dp radius, #EAFF00 active indicator)
+        items(tracks.take(30), key = { "nm_row_${it.id}" }) { rowTrack ->
+            val isActive = rowTrack.id == current.id
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color(0xFF111111))
+                    .border(1.dp, Color.White.copy(alpha = if (isActive) 0.16f else 0.06f), RoundedCornerShape(20.dp))
+                    .clickable { viewModel.playTrackById(rowTrack.id) }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    if (isActive) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(neon),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (state.isPlaying) "❚❚" else "▶",
+                                style = font.style(11f, FontWeight.Bold, Color(0xFF050505))
+                            )
+                        }
+                    } else {
+                        ArtworkBox(
+                            artStyle = rowTrack.artStyle,
+                            track = rowTrack,
+                            cornerRadius = 10.dp,
+                            showBorder = false,
+                            showPlayIcon = false,
+                            modifier = Modifier.size(34.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = rowTrack.title,
+                            style = font.style(13.5f, FontWeight.Medium, Color.White),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = rowTrack.artist,
+                            style = font.style(11.5f, FontWeight.Normal, Color(0xFF8E8E93)),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Text(
+                        text = rowTrack.durationFormatted,
+                        style = font.style(11.5f, FontWeight.Normal, Color(0xFF8E8E93), mono = true)
+                    )
+                }
+                if (isActive) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(frac.coerceIn(0.05f, 1f))
+                            .height(2.dp)
+                            .background(neon)
+                    )
+                }
+            }
+        }
     }
 }

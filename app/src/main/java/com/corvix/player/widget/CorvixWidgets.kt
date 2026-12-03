@@ -32,6 +32,14 @@ object CorvixWidgetBridge {
     @Volatile
     var actionHandler: ((String) -> Unit)? = null
 
+    data class UpNextItem(
+        val id: Long,
+        val title: String,
+        val artist: String,
+        val durationFormatted: String,
+        val artBitmap: Bitmap? = null
+    )
+
     data class WidgetSnapshot(
         val title: String,
         val artist: String,
@@ -44,22 +52,28 @@ object CorvixWidgetBridge {
         val kbps: String = "320",
         val khz: String = "44",
         val isShuffle: Boolean = false,
-        val artBitmap: Bitmap? = null
+        val artBitmap: Bitmap? = null,
+        val upNextItems: List<UpNextItem> = emptyList()
     )
 
     @Volatile
     private var latestArtBitmap: Bitmap? = null
 
+    @Volatile
+    private var latestUpNextItems: List<UpNextItem> = emptyList()
+
     fun hasActiveWidgets(context: Context): Boolean {
         val manager = AppWidgetManager.getInstance(context)
         val glassIds = manager.getAppWidgetIds(ComponentName(context, CorvixGlassWidgetProvider::class.java))
+        val upNextIds = manager.getAppWidgetIds(ComponentName(context, CorvixUpNextWidgetProvider::class.java))
         val winampIds = manager.getAppWidgetIds(ComponentName(context, CorvixWinampWidgetProvider::class.java))
         val winamp2xIds = manager.getAppWidgetIds(ComponentName(context, WinampWidgetProvider::class.java))
-        return glassIds.isNotEmpty() || winampIds.isNotEmpty() || winamp2xIds.isNotEmpty()
+        return glassIds.isNotEmpty() || upNextIds.isNotEmpty() || winampIds.isNotEmpty() || winamp2xIds.isNotEmpty()
     }
 
     fun publishState(context: Context, snapshot: WidgetSnapshot) {
         latestArtBitmap = snapshot.artBitmap
+        latestUpNextItems = snapshot.upNextItems
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
             .putString("title", snapshot.title)
             .putString("artist", snapshot.artist)
@@ -90,7 +104,8 @@ object CorvixWidgetBridge {
             kbps = prefs.getString("kbps", "320") ?: "320",
             khz = prefs.getString("khz", "44") ?: "44",
             isShuffle = prefs.getBoolean("shuffle", false),
-            artBitmap = latestArtBitmap
+            artBitmap = latestArtBitmap,
+            upNextItems = latestUpNextItems
         )
     }
 
@@ -101,6 +116,11 @@ object CorvixWidgetBridge {
         val glassIds = manager.getAppWidgetIds(ComponentName(context, CorvixGlassWidgetProvider::class.java))
         for (id in glassIds) {
             manager.updateAppWidget(id, buildGlassRemoteViews(context, snap))
+        }
+
+        val upNextIds = manager.getAppWidgetIds(ComponentName(context, CorvixUpNextWidgetProvider::class.java))
+        for (id in upNextIds) {
+            manager.updateAppWidget(id, buildUpNextRemoteViews(context, snap))
         }
 
         val winampIds = manager.getAppWidgetIds(ComponentName(context, CorvixWinampWidgetProvider::class.java))
@@ -246,6 +266,78 @@ object CorvixWidgetBridge {
             actionPendingIntent(context, CorvixWinampWidgetProvider::class.java, ACTION_SHUFFLE, 215)
         )
         return views
+    }
+
+    private fun scaleForWidget(bmp: Bitmap, maxDim: Int): Bitmap {
+        val w = bmp.width
+        val h = bmp.height
+        if (w <= maxDim && h <= maxDim) return bmp
+        val ratio = maxDim.toFloat() / maxOf(w, h).toFloat()
+        val nw = (w * ratio).toInt().coerceAtLeast(1)
+        val nh = (h * ratio).toInt().coerceAtLeast(1)
+        return Bitmap.createScaledBitmap(bmp, nw, nh, true)
+    }
+
+    private fun buildUpNextRemoteViews(context: Context, snap: WidgetSnapshot): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.widget_corvix_up_next)
+        views.setTextViewText(R.id.upnext_current_artist, snap.artist)
+        views.setTextViewText(R.id.upnext_current_title, snap.title)
+        if (snap.artBitmap != null) {
+            views.setImageViewBitmap(R.id.upnext_bg_art, scaleForWidget(snap.artBitmap, 260))
+        } else {
+            views.setImageViewResource(R.id.upnext_bg_art, R.mipmap.ic_launcher)
+        }
+        val items = snap.upNextItems.take(3)
+        views.setTextViewText(R.id.upnext_count_label, "${items.size} SONGS")
+
+        val rowIds = intArrayOf(R.id.upnext_row_0, R.id.upnext_row_1, R.id.upnext_row_2)
+        val artIds = intArrayOf(R.id.upnext_art_0, R.id.upnext_art_1, R.id.upnext_art_2)
+        val titleIds = intArrayOf(R.id.upnext_title_0, R.id.upnext_title_1, R.id.upnext_title_2)
+        val artistIds = intArrayOf(R.id.upnext_artist_0, R.id.upnext_artist_1, R.id.upnext_artist_2)
+        val durIds = intArrayOf(R.id.upnext_dur_0, R.id.upnext_dur_1, R.id.upnext_dur_2)
+
+        for (i in 0..2) {
+            val item = items.getOrNull(i)
+            if (item != null) {
+                views.setViewVisibility(rowIds[i], android.view.View.VISIBLE)
+                views.setTextViewText(titleIds[i], item.title)
+                views.setTextViewText(artistIds[i], item.artist)
+                views.setTextViewText(durIds[i], item.durationFormatted)
+                if (item.artBitmap != null) {
+                    views.setImageViewBitmap(artIds[i], scaleForWidget(item.artBitmap, 96))
+                } else {
+                    views.setImageViewResource(artIds[i], R.mipmap.ic_launcher)
+                }
+                views.setOnClickPendingIntent(
+                    rowIds[i],
+                    openAppPendingIntent(context, 320 + i, "now_playing")
+                )
+            } else {
+                views.setViewVisibility(rowIds[i], android.view.View.GONE)
+            }
+        }
+
+        views.setOnClickPendingIntent(R.id.upnext_top_header, openAppPendingIntent(context, 301, "now_playing"))
+        views.setOnClickPendingIntent(
+            R.id.upnext_btn_toggle,
+            actionPendingIntent(context, CorvixUpNextWidgetProvider::class.java, ACTION_PLAY_PAUSE, 302)
+        )
+        views.setOnClickPendingIntent(
+            R.id.upnext_btn_next,
+            actionPendingIntent(context, CorvixUpNextWidgetProvider::class.java, ACTION_NEXT, 303)
+        )
+        return views
+    }
+}
+
+class CorvixUpNextWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        CorvixWidgetBridge.updateAllWidgets(context)
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        CorvixWidgetBridge.handleWidgetIntent(context, intent)
     }
 }
 

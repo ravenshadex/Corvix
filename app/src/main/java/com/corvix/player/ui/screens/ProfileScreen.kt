@@ -873,7 +873,7 @@ private fun LanguageBreakdownCard(
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                             Text(
-                                                text = "${trk.artist} · ${trk.genre}",
+                                                text = "${trk.artist} · ${trk.album}",
                                                 style = font.style(10.5f, FontWeight.Normal, palette.textMuted),
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis

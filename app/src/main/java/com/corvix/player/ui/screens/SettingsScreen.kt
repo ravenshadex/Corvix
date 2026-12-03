@@ -197,6 +197,9 @@ fun SettingsScreen(
                 Column {
                     Text("Settings", style = font.style(22f, FontWeight.Bold, palette.textPrimary))
                     val settingsSubtitle = when (state.appSkin) {
+                        AppSkin.NEON_MOOD -> "Pitch-black #050505, neon #EAFF00 & mood-adaptive glass"
+                        AppSkin.MUREKA_CRIMSON -> "Mureka velvet crimson shell, acoustics, scan & EQ"
+                        AppSkin.OBSIDIAN_LUX -> "Obsidian champagne-gold shell, acoustics, scan & EQ"
                         AppSkin.APPLE_MUSIC -> "Apple Music shell, typography, audio, scan & EQ"
                         AppSkin.VLC_PLAYER -> "VLC shell, playback, scan, EQ & widgets"
                         AppSkin.SONY_ERICSSON -> "Walkman shell, ClearAudio EQ, scan & widgets"
@@ -207,8 +210,18 @@ fun SettingsScreen(
                     Text(settingsSubtitle, style = font.style(12f, FontWeight.Normal, palette.textMuted))
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val isLiquidShell = state.appSkin == AppSkin.LIQUID_SHELL
                     GlassTone.entries.forEach { tone ->
                         val active = state.glassTone == tone
+                        val toneDisplayLabel = if (isLiquidShell) {
+                            tone.label
+                        } else {
+                            when (tone) {
+                                GlassTone.DARK -> "Dark"
+                                GlassTone.AMOLED -> "AMOLED"
+                                GlassTone.LIGHT -> "Light"
+                            }
+                        }
                         GlassPill(
                             onClick = { viewModel.setGlassTone(tone) },
                             active = active,
@@ -216,7 +229,7 @@ fun SettingsScreen(
                             padding = PaddingValues(vertical = 6.dp)
                         ) {
                             Text(
-                                text = tone.label,
+                                text = toneDisplayLabel,
                                 style = font.style(11f, FontWeight.SemiBold, if (active) palette.activePillContent else palette.textPrimary)
                             )
                         }
@@ -236,7 +249,7 @@ fun SettingsScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                             Text("Player Skin", style = font.style(12.5f, FontWeight.Bold, palette.textPrimary))
-                            Text("Switch between all 7 hardware & app shells", style = font.style(11.5f, FontWeight.Normal, palette.textMuted))
+                            Text("Switch between all 10 hardware & app shells", style = font.style(11.5f, FontWeight.Normal, palette.textMuted))
                         }
                         GlassPill(onClick = { skinOpen = !skinOpen }, padding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
                             Text(state.appSkin.title, style = font.style(11.5f, FontWeight.SemiBold, palette.textPrimary))
@@ -278,6 +291,105 @@ fun SettingsScreen(
                             GlassToggleSwitch(
                                 checked = state.glassTone == GlassTone.AMOLED,
                                 onCheckedChange = { viewModel.setGlassTone(if (it) GlassTone.AMOLED else GlassTone.DARK) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 1A. Background Playback & Battery Saver Exemption (All skins)
+        item(key = "battery_background") {
+            GlassSurface(contentPadding = PaddingValues(14.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text("Background Playback & Battery", style = font.style(12.5f, FontWeight.Bold, palette.textPrimary))
+                            Text(
+                                text = if (state.isBatteryOptimizationIgnored) {
+                                    "Unrestricted — Battery Saver bypassed cleanly"
+                                } else {
+                                    "Battery optimization is ON — may pause songs in background"
+                                },
+                                style = font.style(
+                                    11.5f,
+                                    FontWeight.Normal,
+                                    if (state.isBatteryOptimizationIgnored) palette.textMuted else palette.accentText
+                                )
+                            )
+                        }
+                        GlassPill(
+                            onClick = { viewModel.requestUnrestrictedBackgroundPlayback() },
+                            active = !state.isBatteryOptimizationIgnored,
+                            padding = PaddingValues(horizontal = 11.dp, vertical = 7.dp)
+                        ) {
+                            Text(
+                                text = if (state.isBatteryOptimizationIgnored) "Allowed ✓" else "Allow Background",
+                                style = font.style(
+                                    11.5f,
+                                    FontWeight.SemiBold,
+                                    if (!state.isBatteryOptimizationIgnored) palette.activePillContent else palette.textPrimary
+                                )
+                            )
+                        }
+                    }
+
+                    GlassSectionDivider()
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text("OEM App Battery Settings", style = font.style(12f, FontWeight.SemiBold, palette.textPrimary))
+                            Text(
+                                text = "Set Battery Usage to Unrestricted if screen-off stops audio",
+                                style = font.style(11f, FontWeight.Normal, palette.textMuted)
+                            )
+                        }
+                        GlassPill(
+                            onClick = { viewModel.openBatterySettingsPage() },
+                            padding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text("App Info", style = font.style(11f, FontWeight.SemiBold, palette.textPrimary))
+                        }
+                    }
+
+                    GlassSectionDivider()
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text("Playback Notification", style = font.style(12f, FontWeight.SemiBold, palette.textPrimary))
+                            Text(
+                                text = if (state.areNotificationsEnabled) {
+                                    "Lockscreen & background media service active"
+                                } else {
+                                    "Turn on notifications to keep background audio alive"
+                                },
+                                style = font.style(11f, FontWeight.Normal, palette.textMuted)
+                            )
+                        }
+                        GlassPill(
+                            onClick = { viewModel.openNotificationSettingsPage() },
+                            active = !state.areNotificationsEnabled,
+                            padding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = if (state.areNotificationsEnabled) "Active ✓" else "Enable",
+                                style = font.style(
+                                    11f,
+                                    FontWeight.SemiBold,
+                                    if (!state.areNotificationsEnabled) palette.activePillContent else palette.textPrimary
+                                )
                             )
                         }
                     }

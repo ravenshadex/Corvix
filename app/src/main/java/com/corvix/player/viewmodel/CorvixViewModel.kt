@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.toArgb
 import com.corvix.player.audio.AlbumArtLoader
 import com.corvix.player.audio.ArtworkCandidate
 import com.corvix.player.audio.ArtworkSearchRepository
+import com.corvix.player.audio.BatteryOptimizationHelper
 import com.corvix.player.audio.CorvixAudioController
 import com.corvix.player.audio.CorvixMediaCommand
 import com.corvix.player.audio.CorvixMediaCommandBus
@@ -179,6 +180,7 @@ data class CorvixUiState(
     val adaptivePaletteOverride: AdaptiveGlassPalette? = null,
     val isShuffle: Boolean = false,
     val shuffledUpcomingIds: List<Long> = emptyList(),
+    val activePlayOrderIds: List<Long> = emptyList(),
     val repeatMode: RepeatMode = RepeatMode.OFF,
     val speedIndex: Int = 0,
     val volumePct: Int = 100,
@@ -235,6 +237,8 @@ data class CorvixUiState(
     val nextUpTrackIds: List<Long> = emptyList(),
     val deviceModelName: String = "Android Phone",
     val isNothingPhone: Boolean = false,
+    val isBatteryOptimizationIgnored: Boolean = false,
+    val areNotificationsEnabled: Boolean = true,
     val storageSummaryLabel: String = "Storage ready",
     val storageUsedFraction: Float = 0.25f,
     val activeSheet: SheetType = SheetType.NONE,
@@ -286,6 +290,15 @@ data class CorvixUiState(
     val recentlyPlayedTracks: List<Track> by lazy(LazyThreadSafetyMode.NONE) {
         recentTrackIds.mapNotNull { id -> tracks.find { it.id == id } }.take(16)
     }
+
+    val orderedPlayTracks: List<Track> by lazy(LazyThreadSafetyMode.NONE) {
+        if (activePlayOrderIds.isEmpty()) {
+            tracks
+        } else {
+            val byId = tracks.associateBy { it.id }
+            activePlayOrderIds.mapNotNull { byId[it] }.ifEmpty { tracks }
+        }
+    }
 }
 
 class CorvixViewModel(application: Application) : AndroidViewModel(application) {
@@ -324,9 +337,11 @@ class CorvixViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun syncServiceQueue() {
         val st = _uiState.value
+        val orderedTracks = st.orderedPlayTracks
+        val idxInOrdered = orderedTracks.indexOfFirst { it.id == st.currentTrack.id }.coerceAtLeast(0)
         CorvixServiceQueue.sync(
-            tracks = st.tracks,
-            currentIndex = st.currentTrackIndex,
+            tracks = orderedTracks,
+            currentIndex = idxInOrdered,
             isShuffle = st.isShuffle,
             repeatMode = st.repeatMode,
             nextUpIds = st.nextUpTrackIds
@@ -377,7 +392,9 @@ class CorvixViewModel(application: Application) : AndroidViewModel(application) 
                 adaptivePaletteOverride = if (savedAdaptive) savedPalette else null,
                 likedTrackIds = savedLikes,
                 recentTrackIds = savedRecents,
-                recapStats = computeRecapStats(it.playCounts, it.tracks, savedRecents)
+                recapStats = computeRecapStats(it.playCounts, it.tracks, savedRecents),
+                isBatteryOptimizationIgnored = BatteryOptimizationHelper.isIgnoringBatteryOptimizations(application),
+                areNotificationsEnabled = BatteryOptimizationHelper.areNotificationsEnabled(application)
             )
             base.copy(playlists = syncFavoritesPlaylistList(base.playlists, savedLikes, base.tracks))
         }
@@ -423,6 +440,9 @@ class CorvixViewModel(application: Application) : AndroidViewModel(application) 
         val startScreen = when (selectedSkin) {
             AppSkin.WINAMP_CLASSIC -> AppScreen.NOW_PLAYING
             AppSkin.CLASSIC_IPOD -> AppScreen.IPOD_MENU
+            AppSkin.NEON_MOOD,
+            AppSkin.MUREKA_CRIMSON,
+            AppSkin.OBSIDIAN_LUX,
             AppSkin.LIQUID_SHELL,
             AppSkin.APPLE_MUSIC,
             AppSkin.VLC_PLAYER,
@@ -464,6 +484,7 @@ class CorvixViewModel(application: Application) : AndroidViewModel(application) 
                 librarySortOrder = order,
                 sortByLanguage = false,
                 tracks = sortedTracks,
+                activePlayOrderIds = emptyList(),
                 queues = updatedQueues,
                 currentTrackIndex = updatedIdx
             )
@@ -489,32 +510,70 @@ class CorvixViewModel(application: Application) : AndroidViewModel(application) 
             while (true) {
                 delay(1000L)
                 val st = _uiState.value
-                if (st.isPlaying) {
-                    val realSec = audioController.currentPositionSec()
+                val realSec = audioController.currentPositionSec()
+                if (audioController.isControllerConnected()) {
                     if (realSec != null) {
                         val clamped = realSec.coerceIn(0, st.currentTrack.durationSec.coerceAtLeast(1))
                         _elapsedSec.value = clamped
-                        if (CorvixWidgetBridge.hasActiveWidgets(getApplication())) {
+                        if (st.isPlaying && CorvixWidgetBridge.hasActiveWidgets(getApplication())) {
                             syncWidgetState()
                         }
-                    } else if (st.currentTrack.id != 0L) {
-                        val next = _elapsedSec.value + 1
-                        if (next >= st.currentTrack.durationSec) {
-                            if (st.repeatMode == RepeatMode.ONE) {
-                                seekTo(0)
-                            } else {
-                                nextTrack()
-                            }
+                    }
+                    if (st.isPlaying && audioController.isPlayerPausedOrStopped()) {
+                        _uiState.update { it.copy(isPlaying = false) }
+                        syncWidgetState()
+                    }
+                } else if (st.isPlaying && !st.currentTrack.isDeviceFile && st.currentTrack.id != 0L) {
+                    val next = _elapsedSec.value + 1
+                    if (next >= st.currentTrack.durationSec) {
+                        if (st.repeatMode == RepeatMode.ONE) {
+                            seekTo(0)
                         } else {
-                            _elapsedSec.value = next
-                            if (CorvixWidgetBridge.hasActiveWidgets(getApplication())) {
-                                syncWidgetState()
-                            }
+                            nextTrack()
+                        }
+                    } else {
+                        _elapsedSec.value = next
+                        if (CorvixWidgetBridge.hasActiveWidgets(getApplication())) {
+                            syncWidgetState()
                         }
                     }
                 }
             }
         }
+    }
+
+    fun refreshBackgroundPlaybackStatus() {
+        val app = getApplication<Application>()
+        val ignored = BatteryOptimizationHelper.isIgnoringBatteryOptimizations(app)
+        val notifOk = BatteryOptimizationHelper.areNotificationsEnabled(app)
+        _uiState.update { st ->
+            st.copy(
+                isBatteryOptimizationIgnored = ignored,
+                areNotificationsEnabled = notifOk
+            )
+        }
+        if (audioController.isControllerConnected()) {
+            val dur = _uiState.value.currentTrack.durationSec.coerceAtLeast(1)
+            audioController.currentPositionSec()?.let { sec ->
+                _elapsedSec.value = sec.coerceIn(0, dur)
+            }
+            if (_uiState.value.isPlaying && audioController.isPlayerPausedOrStopped()) {
+                _uiState.update { it.copy(isPlaying = false) }
+                syncWidgetState()
+            }
+        }
+    }
+
+    fun requestUnrestrictedBackgroundPlayback() {
+        BatteryOptimizationHelper.requestIgnoreBatteryOptimizations(getApplication())
+    }
+
+    fun openBatterySettingsPage() {
+        BatteryOptimizationHelper.openAppDetailsSettings(getApplication())
+    }
+
+    fun openNotificationSettingsPage() {
+        BatteryOptimizationHelper.openNotificationSettings(getApplication())
     }
 
     fun rescanMediaLibrary() {
@@ -716,7 +775,13 @@ class CorvixViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun playTrackFromCarousel(trackId: Long) {
-        _uiState.update { it.copy(isShuffle = false, shuffledUpcomingIds = emptyList()) }
+        _uiState.update {
+            it.copy(
+                isShuffle = false,
+                shuffledUpcomingIds = emptyList(),
+                activePlayOrderIds = emptyList()
+            )
+        }
         val idx = _uiState.value.tracks.indexOfFirst { it.id == trackId }
         if (idx >= 0) playTrack(idx, reorderCarousel = false)
     }
@@ -810,9 +875,24 @@ class CorvixViewModel(application: Application) : AndroidViewModel(application) 
         return AdaptiveGlassPalette(primary = p, secondary = s, orbs = listOf(o0, o1, o2))
     }
 
-    fun playTrackById(trackId: Long, preserveShuffle: Boolean = false) {
-        if (!preserveShuffle && _uiState.value.isShuffle) {
-            _uiState.update { it.copy(isShuffle = false, shuffledUpcomingIds = emptyList()) }
+    fun playTrackById(
+        trackId: Long,
+        preserveShuffle: Boolean = false,
+        queueTrackIds: List<Long>? = null
+    ) {
+        _uiState.update { st ->
+            val nextShuffle = if (preserveShuffle) st.isShuffle else false
+            val nextShuffledIds = if (preserveShuffle) st.shuffledUpcomingIds else emptyList()
+            val nextOrderIds = when {
+                queueTrackIds != null -> queueTrackIds.distinct().takeIf { it.isNotEmpty() } ?: emptyList()
+                preserveShuffle -> st.activePlayOrderIds
+                else -> emptyList()
+            }
+            st.copy(
+                isShuffle = nextShuffle,
+                shuffledUpcomingIds = nextShuffledIds,
+                activePlayOrderIds = nextOrderIds
+            )
         }
         val idx = _uiState.value.tracks.indexOfFirst { it.id == trackId }
         if (idx >= 0) playTrack(idx)
@@ -858,23 +938,46 @@ class CorvixViewModel(application: Application) : AndroidViewModel(application) 
                 return
             }
         }
-        if (st.isShuffle && st.tracks.size > 1) {
-            val remaining = st.shuffledUpcomingIds.filter { id -> id != st.currentTrack.id && st.tracks.any { it.id == id } }
+        val ordered = st.orderedPlayTracks
+        val orderedIds = ordered.map { it.id }
+        val orderedIdSet = orderedIds.toHashSet()
+        if (st.isShuffle && ordered.size > 1) {
+            val remaining = st.shuffledUpcomingIds.filter { id -> id != st.currentTrack.id && id in orderedIdSet }
             val nextId = remaining.firstOrNull()
-                ?: (st.tracks.map { it.id } - st.currentTrack.id).shuffled().first()
-            val nextIdx = st.tracks.indexOfFirst { it.id == nextId }.coerceAtLeast(0)
-            _uiState.update { it.copy(shuffledUpcomingIds = remaining.drop(1)) }
-            playTrack(nextIdx)
-            return
+                ?: orderedIds.filter { it != st.currentTrack.id }.shuffled().firstOrNull()
+            val nextIdx = if (nextId != null) st.tracks.indexOfFirst { it.id == nextId } else -1
+            val updatedRemaining = if (remaining.isNotEmpty()) remaining.drop(1) else emptyList()
+            _uiState.update { it.copy(shuffledUpcomingIds = updatedRemaining) }
+            if (nextIdx >= 0) {
+                playTrack(nextIdx)
+                return
+            }
         }
-        val nextIdx = (st.currentTrackIndex + 1) % st.tracks.size
+        val posInOrdered = ordered.indexOfFirst { it.id == st.currentTrack.id }
+        val nextTargetId = if (posInOrdered >= 0) {
+            ordered[(posInOrdered + 1) % ordered.size].id
+        } else {
+            ordered.firstOrNull()?.id ?: st.tracks[(st.currentTrackIndex + 1) % st.tracks.size].id
+        }
+        val nextIdx = st.tracks.indexOfFirst { it.id == nextTargetId }.let {
+            if (it >= 0) it else (st.currentTrackIndex + 1) % st.tracks.size
+        }
         playTrack(nextIdx)
     }
 
     fun prevTrack() {
         val st = _uiState.value
         if (st.tracks.isEmpty()) return
-        val prevIdx = (st.currentTrackIndex - 1 + st.tracks.size) % st.tracks.size
+        val ordered = st.orderedPlayTracks
+        val posInOrdered = ordered.indexOfFirst { it.id == st.currentTrack.id }
+        val prevTargetId = if (posInOrdered >= 0) {
+            ordered[(posInOrdered - 1 + ordered.size) % ordered.size].id
+        } else {
+            st.tracks[(st.currentTrackIndex - 1 + st.tracks.size) % st.tracks.size].id
+        }
+        val prevIdx = st.tracks.indexOfFirst { it.id == prevTargetId }.let {
+            if (it >= 0) it else (st.currentTrackIndex - 1 + st.tracks.size) % st.tracks.size
+        }
         playTrack(prevIdx)
     }
 
@@ -888,6 +991,7 @@ class CorvixViewModel(application: Application) : AndroidViewModel(application) 
             it.copy(
                 currentScreen = AppScreen.NOW_PLAYING,
                 isShuffle = true,
+                activePlayOrderIds = emptyList(),
                 shuffledUpcomingIds = shuffledRest
             )
         }
@@ -921,8 +1025,9 @@ class CorvixViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { st ->
             val nextShuffle = !st.isShuffle
             val currentId = st.currentTrack.id
+            val poolIds = st.orderedPlayTracks.map { it.id }
             val shuffled = if (nextShuffle) {
-                st.tracks.map { it.id }.filter { it != currentId }.shuffled()
+                poolIds.filter { it != currentId }.shuffled()
             } else {
                 emptyList()
             }
@@ -1123,15 +1228,18 @@ class CorvixViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun selectFolder(folder: FolderDirectory) {
-        val matchingIndex = _uiState.value.tracks.indexOfFirst {
+        val folderTracks = _uiState.value.tracks.filter {
             it.folderPath.contains(folder.name, ignoreCase = true) ||
                 it.folderPath.equals(folder.displayPath, ignoreCase = true)
         }
+        val firstTrack = folderTracks.firstOrNull()
         _uiState.update {
-            it.copy(folderStatusMessage = "${folder.name} selected (${folder.trackCount} tracks · ${folder.sizeLabel}). Playing offline.")
+            it.copy(
+                folderStatusMessage = "${folder.name} selected (${folder.trackCount} tracks · ${folder.sizeLabel}). Playing offline."
+            )
         }
-        if (matchingIndex >= 0) {
-            playTrack(matchingIndex)
+        if (firstTrack != null) {
+            playTrackById(firstTrack.id, queueTrackIds = folderTracks.map { it.id })
         }
     }
 
@@ -1160,7 +1268,17 @@ class CorvixViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun switchQueue(queueKey: String) {
-        _uiState.update { it.copy(activeQueueKey = queueKey) }
+        val targetQ = _uiState.value.queues.firstOrNull { it.key == queueKey }
+        _uiState.update {
+            it.copy(
+                activeQueueKey = queueKey,
+                activePlayOrderIds = targetQ?.trackIds.orEmpty()
+            )
+        }
+        val firstId = targetQ?.trackIds?.firstOrNull()
+        if (firstId != null) {
+            playTrackById(firstId, queueTrackIds = targetQ.trackIds)
+        }
     }
 
     fun loadSmartPlaylist(playlist: PlaylistSummary) {
@@ -1173,7 +1291,7 @@ class CorvixViewModel(application: Application) : AndroidViewModel(application) 
             }
             st.copy(queues = updated)
         }
-        playTrackById(ids.first())
+        playTrackById(ids.first(), queueTrackIds = ids)
     }
 
     fun openTrackActions(trackId: Long) {
@@ -1631,7 +1749,7 @@ class CorvixViewModel(application: Application) : AndroidViewModel(application) 
                 bpmStatusText = "Smart Mix (${mood.name}): ${ids.size} tracks queued"
             )
         }
-        chosen.firstOrNull()?.let { playTrackById(it.id) }
+        chosen.firstOrNull()?.let { playTrackById(it.id, queueTrackIds = ids) }
     }
 
     fun openSheet(sheet: SheetType, editTrackIdx: Int = _uiState.value.currentTrackIndex) {
@@ -2071,11 +2189,10 @@ class CorvixViewModel(application: Application) : AndroidViewModel(application) 
             LibraryView.SONGS -> libraryBase.size
             LibraryView.ARTISTS -> libraryBase.groupBy { it.artist }.size
             LibraryView.ALBUMS -> libraryBase.groupBy { it.album }.size
-            LibraryView.GENRES -> libraryBase.groupBy { it.genre }.size
         }.coerceAtLeast(1)
 
         val itemCount = when (st.currentScreen) {
-            AppScreen.IPOD_MENU -> 10
+            AppScreen.IPOD_MENU -> 9
             AppScreen.LIBRARY -> libraryItemCount
             AppScreen.FOLDERS -> st.folders.size.coerceAtLeast(1)
             AppScreen.PLAYLISTS -> (st.playlists.size + activeQueue.trackIds.size).coerceAtLeast(1)
@@ -2116,11 +2233,10 @@ class CorvixViewModel(application: Application) : AndroidViewModel(application) 
                     2 -> { setLibraryView(LibraryView.ARTISTS); navigate(AppScreen.LIBRARY) }
                     3 -> { setLibraryView(LibraryView.ALBUMS); navigate(AppScreen.LIBRARY) }
                     4 -> { setLibraryView(LibraryView.SONGS); navigate(AppScreen.LIBRARY) }
-                    5 -> { setLibraryView(LibraryView.GENRES); navigate(AppScreen.LIBRARY) }
-                    6 -> navigate(AppScreen.FOLDERS)
-                    7 -> openIpodSearch()
-                    8 -> navigate(AppScreen.NOW_PLAYING)
-                    9 -> navigate(AppScreen.SETTINGS)
+                    5 -> navigate(AppScreen.FOLDERS)
+                    6 -> openIpodSearch()
+                    7 -> navigate(AppScreen.NOW_PLAYING)
+                    8 -> navigate(AppScreen.SETTINGS)
                 }
             }
             AppScreen.LIBRARY -> {
@@ -2129,7 +2245,6 @@ class CorvixViewModel(application: Application) : AndroidViewModel(application) 
                     LibraryView.SONGS -> libraryBase.getOrNull(st.ipodFocusIndex)
                     LibraryView.ARTISTS -> libraryBase.groupBy { it.artist }.values.toList().getOrNull(st.ipodFocusIndex)?.firstOrNull()
                     LibraryView.ALBUMS -> libraryBase.groupBy { it.album }.values.toList().getOrNull(st.ipodFocusIndex)?.firstOrNull()
-                    LibraryView.GENRES -> libraryBase.groupBy { it.genre }.values.toList().getOrNull(st.ipodFocusIndex)?.firstOrNull()
                 }
                 chosenTrack?.let {
                     playTrackById(it.id)
@@ -2200,6 +2315,32 @@ class CorvixViewModel(application: Application) : AndroidViewModel(application) 
             .find(track.bitrateInfo)?.groupValues?.getOrNull(1)?.replace(",", "")?.take(4) ?: "320"
         val khz = Regex("(\\d+(?:\\.\\d+)?)\\s*khz", RegexOption.IGNORE_CASE)
             .find(track.formatLabel)?.groupValues?.getOrNull(1)?.substringBefore(".") ?: "44"
+        val ordered = st.orderedPlayTracks
+        val trackById = st.tracks.associateBy { it.id }
+        val queuedTracks = st.nextUpTrackIds.mapNotNull { trackById[it] }
+        val curOrderedIdx = ordered.indexOfFirst { it.id == track.id }
+        val followingTracks = if (ordered.isNotEmpty()) {
+            (1..ordered.size).map { offset ->
+                ordered[((if (curOrderedIdx >= 0) curOrderedIdx else 0) + offset) % ordered.size]
+            }.filter { it.id != track.id }
+        } else {
+            emptyList()
+        }
+        val upNextItems = (queuedTracks + followingTracks)
+            .distinctBy { it.id }
+            .take(3)
+            .map { nextT ->
+                val nextBmp = runCatching {
+                    AlbumArtLoader.getCached(nextT, highRes = false)?.imageBitmap?.asAndroidBitmap()
+                }.getOrNull()
+                CorvixWidgetBridge.UpNextItem(
+                    id = nextT.id,
+                    title = nextT.title,
+                    artist = nextT.artist,
+                    durationFormatted = nextT.durationFormatted,
+                    artBitmap = nextBmp
+                )
+            }
         CorvixWidgetBridge.publishState(
             getApplication(),
             CorvixWidgetBridge.WidgetSnapshot(
@@ -2214,7 +2355,8 @@ class CorvixViewModel(application: Application) : AndroidViewModel(application) 
                 kbps = kbps,
                 khz = khz,
                 isShuffle = st.isShuffle,
-                artBitmap = bmp
+                artBitmap = bmp,
+                upNextItems = upNextItems
             )
         )
     }

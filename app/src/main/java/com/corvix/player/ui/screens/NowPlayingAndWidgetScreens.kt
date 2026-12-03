@@ -1,6 +1,7 @@
 package com.corvix.player.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,7 +43,11 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.sp
 import com.corvix.player.widget.CorvixWidgetBridge
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Settings
@@ -112,6 +117,28 @@ fun NowPlayingScreen(
     if (palette.isIpod) {
         val elapsedSec by viewModel.elapsedSecFlow.collectAsState()
         IpodSeventhGenNowPlaying(
+            state = state,
+            elapsedSec = elapsedSec,
+            viewModel = viewModel,
+            modifier = modifier
+        )
+        return
+    }
+
+    if (palette.isMureka) {
+        val elapsedSec by viewModel.elapsedSecFlow.collectAsState()
+        MurekaCrimsonNowPlaying(
+            state = state,
+            elapsedSec = elapsedSec,
+            viewModel = viewModel,
+            modifier = modifier
+        )
+        return
+    }
+
+    if (palette.isNeonMood) {
+        val elapsedSec by viewModel.elapsedSecFlow.collectAsState()
+        NeonMoodNowPlaying(
             state = state,
             elapsedSec = elapsedSec,
             viewModel = viewModel,
@@ -889,18 +916,20 @@ private fun NowPlayingUpNextCard(
     val effectiveHeight = if (isDragging) targetHeight else animatedHeight
     val density = androidx.compose.ui.platform.LocalDensity.current
 
+    val orderedTracks = state.orderedPlayTracks
     val queuedIdsSet = remember(state.nextUpTrackIds) { state.nextUpTrackIds.toSet() }
-    val upcoming = remember(tracks, state.currentTrackIndex, state.isShuffle, state.shuffledUpcomingIds, state.nextUpTrackIds) {
-        val byId = tracks.associateBy { it.id }
-        val queuedTracks = state.nextUpTrackIds.mapNotNull { byId[it] }
+    val upcoming = remember(orderedTracks, state.currentTrack.id, state.isShuffle, state.shuffledUpcomingIds, state.nextUpTrackIds) {
+        val byId = orderedTracks.associateBy { it.id }
+        val queuedTracks = state.nextUpTrackIds.mapNotNull { byId[it] ?: tracks.find { t -> t.id == it } }
         val baseUpcoming = if (state.isShuffle) {
             val ordered = state.shuffledUpcomingIds.mapNotNull { byId[it] }
             if (ordered.isNotEmpty()) ordered
-            else tracks.filter { it.id != state.currentTrack.id }
+            else orderedTracks.filter { it.id != state.currentTrack.id }
         } else {
-            val count = (tracks.size - 1).coerceAtLeast(0)
+            val pos = orderedTracks.indexOfFirst { it.id == state.currentTrack.id }.coerceAtLeast(0)
+            val count = (orderedTracks.size - 1).coerceAtLeast(0)
             List(count) { offset ->
-                tracks[(state.currentTrackIndex + 1 + offset) % tracks.size]
+                orderedTracks[(pos + 1 + offset) % orderedTracks.size]
             }
         }
         val filteredBase = baseUpcoming.filter { it.id !in queuedIdsSet && it.id != state.currentTrack.id }
@@ -1379,5 +1408,467 @@ private fun HomeAppIcon(
             }
         }
         Text(label, style = font.style(11.5f, FontWeight.Normal, palette.textPrimary.copy(alpha = if (active) 1f else 0.72f)))
+    }
+}
+
+@Composable
+private fun MurekaCrimsonNowPlaying(
+    state: CorvixUiState,
+    elapsedSec: Int,
+    viewModel: CorvixViewModel,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalCorvixPalette.current
+    val font = LocalCorvixFont.current
+    val track = state.currentTrack
+    val dur = track.durationSec.coerceAtLeast(1)
+    val frac = (elapsedSec.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
+    val crimson = Color(0xFFE51D2E)
+    val amber = Color(0xFFF59E0B)
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF2E0507), Color(0xFF140304), Color(0xFF070202))
+                )
+            )
+    ) {
+        // Upper full-bleed crimson-masked artwork
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.56f)
+        ) {
+            ArtworkBox(
+                artStyle = track.artStyle,
+                track = track,
+                highRes = true,
+                cornerRadius = 0.dp,
+                showBorder = false,
+                showPlayIcon = false,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color(0x661C0305),
+                            0.45f to Color(0x339E111D),
+                            0.82f to Color(0xCC120304),
+                            1f to Color(0xFF0A0203)
+                        )
+                    )
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            // Top Bar: Back, "Now Playing", Overflow
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.36f))
+                        .border(1.dp, Color.White.copy(alpha = 0.20f), CircleShape)
+                        .clickable { viewModel.navigate(AppScreen.LIBRARY) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.KeyboardArrowDown, "Back", tint = Color.White, modifier = Modifier.size(21.dp))
+                }
+                Text("Now Playing", style = font.style(15f, FontWeight.SemiBold, Color.White))
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.36f))
+                        .border(1.dp, Color.White.copy(alpha = 0.20f), CircleShape)
+                        .clickable { viewModel.openSettingsEq() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.MoreVert, "Options", tint = Color.White, modifier = Modifier.size(19.dp))
+                }
+            }
+
+            Spacer(modifier = Modifier.weight(1f))
+
+            // Radial Arc Track Info + Concentric Crimson Ring
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(110.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val arcCenter = Offset(size.width / 2f, size.height * 1.45f)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(crimson.copy(alpha = 0.28f), amber.copy(alpha = 0.08f), Color.Transparent),
+                            center = arcCenter,
+                            radius = size.width * 0.52f
+                        ),
+                        radius = size.width * 0.52f,
+                        center = arcCenter
+                    )
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.14f),
+                        radius = size.width * 0.44f,
+                        center = arcCenter,
+                        style = Stroke(width = 1.2.dp.toPx())
+                    )
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = track.title.uppercase(),
+                        style = font.style(15f, FontWeight.Bold, Color.White).copy(letterSpacing = 1.6.sp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = track.artist.uppercase(),
+                        style = font.style(11.5f, FontWeight.Medium, Color(0xFFD6B4B7)).copy(letterSpacing = 1.2.sp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            // Centered Glowing White/Crimson Play-Pause Core flanked by Prev & Next
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable { viewModel.prevTrack() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.SkipPrevious, "Previous", tint = Color.White, modifier = Modifier.size(30.dp))
+                }
+                Box(
+                    modifier = Modifier
+                        .size(72.dp)
+                        .clip(CircleShape)
+                        .background(crimson.copy(alpha = 0.30f), CircleShape)
+                        .border(1.5.dp, crimson.copy(alpha = 0.85f), CircleShape)
+                        .clickable { viewModel.togglePlay() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(CircleShape)
+                            .background(Color.White),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = if (state.isPlaying) "Pause" else "Play",
+                            tint = Color(0xFF140304),
+                            modifier = Modifier.size(30.dp)
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable { viewModel.nextTrack() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.SkipNext, "Next", tint = Color.White, modifier = Modifier.size(30.dp))
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Sleek Crimson-White Scrubber & Timestamps
+            CorvixSeekSlider(
+                valueFraction = frac,
+                onValueFractionChange = { newFrac -> viewModel.seekTo((newFrac * dur).roundToInt()) },
+                seekStyle = state.seekBarStyle,
+                isPlaying = state.isPlaying
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(formatSeconds(elapsedSec), style = font.style(11.5f, FontWeight.Medium, Color(0xFFD6B4B7), mono = true))
+                Text(formatSeconds(dur), style = font.style(11.5f, FontWeight.Medium, Color(0xFFD6B4B7), mono = true))
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Quick Action Pills (EQ, Lyrics, Queue)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                GlassPill(
+                    onClick = { viewModel.openSettingsEq() },
+                    modifier = Modifier.weight(1f),
+                    padding = PaddingValues(vertical = 8.dp)
+                ) {
+                    Text("EQ", style = font.style(11.5f, FontWeight.SemiBold, palette.textPrimary))
+                }
+                GlassPill(
+                    onClick = { viewModel.openSheet(SheetType.LYRICS) },
+                    modifier = Modifier.weight(1f),
+                    padding = PaddingValues(vertical = 8.dp)
+                ) {
+                    Text("Lyrics", style = font.style(11.5f, FontWeight.SemiBold, palette.textPrimary))
+                }
+                GlassPill(
+                    onClick = { viewModel.navigate(AppScreen.PLAYLISTS) },
+                    modifier = Modifier.weight(1f),
+                    padding = PaddingValues(vertical = 8.dp)
+                ) {
+                    Text("Playlists", style = font.style(11.5f, FontWeight.SemiBold, palette.textPrimary))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NeonMoodNowPlaying(
+    state: CorvixUiState,
+    elapsedSec: Int,
+    viewModel: CorvixViewModel,
+    modifier: Modifier = Modifier
+) {
+    val font = LocalCorvixFont.current
+    val track = state.currentTrack
+    val dur = track.durationSec.coerceAtLeast(1)
+    val frac = (elapsedSec.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
+    val neon = Color(0xFFEAFF00)
+    val isLiked = track.id in state.likedTrackIds
+    val moodGradient = remember(track.id) {
+        when ((track.id % 4L).toInt()) {
+            0 -> listOf(Color(0xFF140406), Color(0xFF3B080D), Color(0xFF7A121C))
+            1 -> listOf(Color(0xFF120904), Color(0xFF3D210D), Color(0xFF8C5327))
+            2 -> listOf(Color(0xFF0E0521), Color(0xFF240B52), Color(0xFF4A1D96))
+            else -> listOf(Color(0xFF120418), Color(0xFF2D0A38), Color(0xFF6B1D7A))
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color(0xFF050505))
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 14.dp)
+    ) {
+        // Top Bar above artwork
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF141414))
+                    .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape)
+                    .clickable { viewModel.navigate(AppScreen.LIBRARY) },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Rounded.KeyboardArrowDown, "Back", tint = Color.White, modifier = Modifier.size(22.dp))
+            }
+            Text("Playing", style = font.style(15f, FontWeight.Medium, Color.White))
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF141414))
+                    .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape)
+                    .clickable { viewModel.openSettingsEq() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Rounded.MoreVert, "Menu", tint = Color.White, modifier = Modifier.size(19.dp))
+            }
+        }
+
+        // Upper 52% rounded album artwork (36dp all corners)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(0.52f)
+                .clip(RoundedCornerShape(36.dp))
+        ) {
+            ArtworkBox(
+                artStyle = track.artStyle,
+                track = track,
+                highRes = true,
+                cornerRadius = 36.dp,
+                showBorder = false,
+                showPlayIcon = false,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Lower 48% Hero Adaptive Player Card (black center -> mood glow outer edges)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(0.46f)
+                .padding(bottom = 10.dp)
+                .clip(RoundedCornerShape(36.dp))
+                .background(Brush.radialGradient(moodGradient))
+                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(36.dp))
+                .padding(22.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = track.artist,
+                        style = font.style(13f, FontWeight.Normal, Color.White.copy(alpha = 0.72f)),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = track.title,
+                        style = font.style(19f, FontWeight.Medium, Color.White),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.34f))
+                        .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape)
+                        .clickable { viewModel.toggleLike() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (isLiked) "♥" else "♡",
+                        style = font.style(20f, FontWeight.Medium, if (isLiked) neon else Color.White)
+                    )
+                }
+            }
+
+            // Custom Neon #EAFF00 Scrubber + Dotted Remaining Track
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(18.dp)
+                        .clickable { viewModel.seekTo(((frac + 0.1f).coerceAtMost(1f) * dur).roundToInt()) },
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val midY = size.height / 2f
+                        val thumbX = (size.width * frac).coerceIn(5.dp.toPx(), size.width - 5.dp.toPx())
+                        drawLine(
+                            color = neon,
+                            start = Offset(0f, midY),
+                            end = Offset(thumbX, midY),
+                            strokeWidth = 2.2.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                        var dotX = thumbX + 7.dp.toPx()
+                        while (dotX < size.width) {
+                            drawCircle(
+                                color = Color.White.copy(alpha = 0.28f),
+                                radius = 1.2.dp.toPx(),
+                                center = Offset(dotX, midY)
+                            )
+                            dotX += 5.5.dp.toPx()
+                        }
+                        drawCircle(
+                            color = neon.copy(alpha = 0.35f),
+                            radius = 10.dp.toPx(),
+                            center = Offset(thumbX, midY)
+                        )
+                        drawCircle(
+                            color = neon,
+                            radius = 5.5.dp.toPx(),
+                            center = Offset(thumbX, midY)
+                        )
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(formatSeconds(elapsedSec), style = font.style(11.5f, FontWeight.Normal, Color.White.copy(alpha = 0.72f), mono = true))
+                    Text(formatSeconds(dur), style = font.style(11.5f, FontWeight.Normal, Color.White.copy(alpha = 0.72f), mono = true))
+                }
+            }
+
+            // Larger Playback Controls Row: Prev (56dp), Play/Pause (104x60dp), Next (56dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.34f))
+                        .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape)
+                        .clickable { viewModel.prevTrack() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.SkipPrevious, "Previous", tint = Color.White, modifier = Modifier.size(26.dp))
+                }
+                Box(
+                    modifier = Modifier
+                        .width(104.dp)
+                        .height(60.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.38f))
+                        .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
+                        .clickable { viewModel.togglePlay() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = "Play/Pause",
+                        tint = if (state.isPlaying) neon else Color.White,
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.34f))
+                        .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape)
+                        .clickable { viewModel.nextTrack() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.SkipNext, "Next", tint = Color.White, modifier = Modifier.size(26.dp))
+                }
+            }
+        }
     }
 }

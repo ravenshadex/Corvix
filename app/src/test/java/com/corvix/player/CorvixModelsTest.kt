@@ -46,7 +46,7 @@ class CorvixModelsTest {
     @Test
     fun presetCountsMatchDesignSpecification() {
         assertEquals(9, GlassThemePreset.entries.size)
-        assertEquals(7, AppSkin.entries.size)
+        assertEquals(10, AppSkin.entries.size)
         assertEquals(11, AppTypography.entries.size)
         assertEquals(5, SeekBarStyle.entries.size)
         assertEquals(11, VisualizerStyle.entries.size)
@@ -62,6 +62,20 @@ class CorvixModelsTest {
             blurIntensity = 28f
         )
         assertTrue(winampPalette.isWinamp)
+
+        val obsidianPalette = buildCorvixPalette(
+            tone = com.corvix.player.model.GlassTone.DARK,
+            preset = GlassThemePreset.LIQUID,
+            skin = AppSkin.OBSIDIAN_LUX,
+            adaptiveAlbumColor = true,
+            trackPrimary = androidx.compose.ui.graphics.Color.Cyan,
+            trackSecondary = androidx.compose.ui.graphics.Color.Blue,
+            trackOrbs = listOf(androidx.compose.ui.graphics.Color.Cyan),
+            blurIntensity = 28f
+        )
+        assertTrue(obsidianPalette.isObsidianLux)
+        assertEquals(androidx.compose.ui.graphics.Color(0xFFD4AF37), obsidianPalette.activePillBorder)
+        assertEquals(androidx.compose.ui.graphics.Color(0xFFD4AF37), obsidianPalette.accent)
 
         val applePalette = buildCorvixPalette(
             tone = com.corvix.player.model.GlassTone.DARK,
@@ -186,6 +200,20 @@ class CorvixModelsTest {
         assertEquals(sample[5].id, secondNext?.id)
         val prev = CorvixServiceQueue.prevTrackFallback()
         assertEquals(sample[4].id, prev?.id)
+    }
+
+    @Test
+    fun orderedPlayTracksFollowsExplicitContextAndMaintainsOrder() {
+        val sample = CorvixSampleData.seedTracks
+        val subIds = listOf(sample[3].id, sample[1].id, sample[5].id)
+        val state = CorvixUiState(
+            tracks = sample,
+            activePlayOrderIds = subIds
+        )
+        assertEquals(subIds, state.orderedPlayTracks.map { it.id })
+
+        val defaultState = CorvixUiState(tracks = sample, activePlayOrderIds = emptyList())
+        assertEquals(sample.map { it.id }, defaultState.orderedPlayTracks.map { it.id })
     }
 
     @Test

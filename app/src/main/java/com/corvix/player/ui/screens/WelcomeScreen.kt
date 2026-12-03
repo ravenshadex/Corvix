@@ -770,6 +770,111 @@ private fun SkinOptionCard(
 @Composable
 private fun SkinMiniThumbnail(skin: AppSkin) {
     when (skin) {
+        AppSkin.NEON_MOOD -> {
+            Box(
+                modifier = Modifier
+                    .size(width = 48.dp, height = 64.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFF050505))
+                    .border(1.dp, Color(0xFFEAFF00).copy(alpha = 0.80f), RoundedCornerShape(10.dp))
+                    .padding(6.dp)
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(listOf(Color(0xFF4A1D96), Color(0xFF0E0521))),
+                        topLeft = Offset(0f, size.height * 0.10f),
+                        size = Size(size.width, size.height * 0.48f),
+                        cornerRadius = CornerRadius(10f, 10f)
+                    )
+                    drawRoundRect(
+                        color = Color(0xFFEAFF00),
+                        topLeft = Offset(0f, size.height * 0.36f),
+                        size = Size(size.width * 0.65f, 3f),
+                        cornerRadius = CornerRadius(2f, 2f)
+                    )
+                    drawRoundRect(
+                        color = Color(0xFF111111),
+                        topLeft = Offset(0f, size.height * 0.66f),
+                        size = Size(size.width, size.height * 0.30f),
+                        cornerRadius = CornerRadius(8f, 8f)
+                    )
+                }
+            }
+        }
+
+        AppSkin.MUREKA_CRIMSON -> {
+            Box(
+                modifier = Modifier
+                    .size(width = 48.dp, height = 64.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF3B080A), Color(0xFF0A0303))))
+                    .border(1.dp, Color(0xFFE51D2E).copy(alpha = 0.80f), RoundedCornerShape(10.dp))
+                    .padding(6.dp)
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawCircle(
+                        color = Color(0xFFF59E0B).copy(alpha = 0.35f),
+                        radius = size.width * 0.42f,
+                        center = Offset(size.width * 0.5f, size.height * 0.30f)
+                    )
+                    drawCircle(
+                        color = Color(0xFFE51D2E).copy(alpha = 0.90f),
+                        radius = size.width * 0.30f,
+                        center = Offset(size.width * 0.5f, size.height * 0.30f),
+                        style = Stroke(2.0f)
+                    )
+                    drawCircle(
+                        color = Color.White,
+                        radius = size.width * 0.14f,
+                        center = Offset(size.width * 0.5f, size.height * 0.65f)
+                    )
+                    drawRoundRect(
+                        color = Color(0xFF220B0D),
+                        topLeft = Offset(0f, size.height * 0.82f),
+                        size = Size(size.width, size.height * 0.18f),
+                        cornerRadius = CornerRadius(10f, 10f)
+                    )
+                }
+            }
+        }
+
+        AppSkin.OBSIDIAN_LUX -> {
+            Box(
+                modifier = Modifier
+                    .size(width = 48.dp, height = 64.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF141416), Color(0xFF0A0A0B))))
+                    .border(1.dp, Color(0xFFD4AF37).copy(alpha = 0.72f), RoundedCornerShape(10.dp))
+                    .padding(6.dp)
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawCircle(
+                        color = Color(0xFF4ADE80).copy(alpha = 0.22f),
+                        radius = size.width * 0.42f,
+                        center = Offset(size.width * 0.5f, size.height * 0.30f)
+                    )
+                    drawCircle(
+                        color = Color(0xFFD4AF37).copy(alpha = 0.85f),
+                        radius = size.width * 0.32f,
+                        center = Offset(size.width * 0.5f, size.height * 0.30f),
+                        style = Stroke(1.6f)
+                    )
+                    drawRoundRect(
+                        color = Color(0xFFD4AF37).copy(alpha = 0.72f),
+                        topLeft = Offset(0f, size.height * 0.67f),
+                        size = Size(size.width, size.height * 0.09f),
+                        cornerRadius = CornerRadius(4f, 4f)
+                    )
+                    drawRoundRect(
+                        color = Color(0xFF18181B),
+                        topLeft = Offset(0f, size.height * 0.82f),
+                        size = Size(size.width, size.height * 0.18f),
+                        cornerRadius = CornerRadius(10f, 10f)
+                    )
+                }
+            }
+        }
+
         AppSkin.LIQUID_SHELL -> {
             Box(
                 modifier = Modifier

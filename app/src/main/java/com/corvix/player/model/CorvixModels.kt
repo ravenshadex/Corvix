@@ -18,8 +18,7 @@ enum class AppScreen {
 enum class LibraryView(val label: String, val heading: String) {
     SONGS("Songs", "All Songs"),
     ARTISTS("Artists", "Artists (ID3)"),
-    ALBUMS("Albums", "Albums (ID3)"),
-    GENRES("Genres", "Genres")
+    ALBUMS("Albums", "Albums (ID3)")
 }
 
 enum class LibrarySortOrder(val label: String) {
@@ -76,6 +75,9 @@ enum class AppSkin(
     val title: String,
     val subtitle: String
 ) {
+    NEON_MOOD("Neon Mood", "Pitch-black #050505, neon #EAFF00 & mood-adaptive glass"),
+    MUREKA_CRIMSON("Mureka Crimson", "Velvet crimson glass, radial player & studio glow"),
+    OBSIDIAN_LUX("Obsidian Gold", "Deep obsidian glass & champagne-gold acoustic UI"),
     LIQUID_SHELL("Liquid Shell", "Floating dock & full touch glass"),
     CLASSIC_IPOD("Classic iPod", "Metallic bezel & Click Wheel UI"),
     WINAMP_CLASSIC("Winamp Classic", "2.91 3-window rack, 10-band EQ & terminal playlist"),

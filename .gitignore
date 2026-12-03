@@ -29,3 +29,7 @@ captures/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Local platform-tools / ADB binaries
+tools/
+adb.bat

@@ -1,0 +1,62 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Silver CD/DVD peeking out to the right -->
+    <path
+        android:pathData="M29,11 C36.73,11 43,17.27 43,25 C43,32.73 36.73,39 29,39 C21.27,39 15,32.73 15,25 C15,17.27 21.27,11 29,11 Z"
+        android:strokeWidth="1.3"
+        android:strokeColor="#FF475569">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="41"
+                android:endY="37"
+                android:startX="17"
+                android:startY="13"
+                android:type="linear">
+                <item android:color="#FFFFFFFF" android:offset="0" />
+                <item android:color="#FFCBD5E1" android:offset="0.45" />
+                <item android:color="#FFF8FAFC" android:offset="0.72" />
+                <item android:color="#FF94A3B8" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- CD inner spindle hole -->
+    <path
+        android:fillColor="#FF475569"
+        android:pathData="M29,21.5 C30.93,21.5 32.5,23.07 32.5,25 C32.5,26.93 30.93,28.5 29,28.5 C27.07,28.5 25.5,26.93 25.5,25 C25.5,23.07 27.07,21.5 29,21.5 Z" />
+    <!-- Glossy S60v5 album sleeve -->
+    <path
+        android:pathData="M7,9 L28,9 C29.1,9 30,9.9 30,11 L30,39 C30,40.1 29.1,41 28,41 L7,41 C5.9,41 5,40.1 5,39 L5,11 C5,9.9 5.9,9 7,9 Z"
+        android:strokeWidth="1.3"
+        android:strokeColor="#FF334155">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="17"
+                android:endY="41"
+                android:startX="17"
+                android:startY="9"
+                android:type="linear">
+                <item android:color="#FFF8FAFC" android:offset="0" />
+                <item android:color="#FFD1D5DB" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- XpressMusic crimson spine accent bar -->
+    <path android:pathData="M7,9 L12.5,9 L12.5,41 L7,41 C5.9,41 5,40.1 5,39 L5,11 C5,9.9 5.9,9 7,9 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="9"
+                android:endY="41"
+                android:startX="9"
+                android:startY="9"
+                android:type="linear">
+                <item android:color="#FFFF4D58" android:offset="0" />
+                <item android:color="#FFD91E2A" android:offset="0.55" />
+                <item android:color="#FF8E1118" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

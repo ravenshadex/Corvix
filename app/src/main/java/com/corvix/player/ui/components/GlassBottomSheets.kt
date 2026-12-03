@@ -227,7 +227,6 @@ private fun TagEditorSheet(state: CorvixUiState, viewModel: CorvixViewModel) {
     var title by remember(track.id) { mutableStateOf(track.title) }
     var artist by remember(track.id) { mutableStateOf(track.artist) }
     var album by remember(track.id) { mutableStateOf(track.album) }
-    var genre by remember(track.id) { mutableStateOf(track.genre) }
     var trackNo by remember(track.id) { mutableStateOf("01 / 12") }
     val palette = LocalCorvixPalette.current
     val font = LocalCorvixFont.current
@@ -242,12 +241,9 @@ private fun TagEditorSheet(state: CorvixUiState, viewModel: CorvixViewModel) {
         SheetInputField(value = title, onValueChange = { title = it }, placeholder = "Title")
         SheetInputField(value = artist, onValueChange = { artist = it }, placeholder = "Artist")
         SheetInputField(value = album, onValueChange = { album = it }, placeholder = "Album")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SheetInputField(value = genre, onValueChange = { genre = it }, placeholder = "Genre", modifier = Modifier.weight(1f))
-            SheetInputField(value = trackNo, onValueChange = { trackNo = it }, placeholder = "Track #", mono = true, modifier = Modifier.weight(1f))
-        }
+        SheetInputField(value = trackNo, onValueChange = { trackNo = it }, placeholder = "Track #", mono = true)
         GlassPill(
-            onClick = { viewModel.saveTagEdits(title, artist, album, genre) },
+            onClick = { viewModel.saveTagEdits(title, artist, album, track.genre) },
             active = true,
             modifier = Modifier.fillMaxWidth(),
             padding = PaddingValues(vertical = 10.dp)

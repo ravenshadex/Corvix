@@ -104,18 +104,35 @@ fun CorvixRootApp(viewModel: CorvixViewModel) {
         Manifest.permission.READ_EXTERNAL_STORAGE
     }
 
+    val notifPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) {
+        viewModel.refreshBackgroundPlaybackStatus()
+    }
+
     val permLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
             viewModel.rescanMediaLibrary()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
+                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
         }
     }
 
     LaunchedEffect(Unit) {
         if (ContextCompat.checkSelfPermission(context, audioPermission) == PackageManager.PERMISSION_GRANTED) {
             viewModel.rescanMediaLibrary()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
+                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
         }
+        viewModel.refreshBackgroundPlaybackStatus()
     }
 
     val focusManager = LocalFocusManager.current
@@ -123,6 +140,9 @@ fun CorvixRootApp(viewModel: CorvixViewModel) {
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshBackgroundPlaybackStatus()
+            }
             if (event == Lifecycle.Event.ON_STOP ||
                 (event == Lifecycle.Event.ON_RESUME && viewModel.uiState.value.activeSheet == SheetType.NONE)
             ) {
@@ -562,6 +582,10 @@ fun CorvixShellContent(
                         onNextTrack = { viewModel.nextTrack() },
                         onToggleShuffle = { viewModel.toggleShuffle() },
                         onCloseMiniPlayer = { viewModel.stopPlayback() },
+                        onSeekFraction = { frac ->
+                            val targetSec = (frac * track.durationSec.coerceAtLeast(1)).toInt()
+                            viewModel.seekTo(targetSec)
+                        },
                         onSearchTabClick = {
                             viewModel.navigate(AppScreen.LIBRARY)
                             librarySearchFocusTick++

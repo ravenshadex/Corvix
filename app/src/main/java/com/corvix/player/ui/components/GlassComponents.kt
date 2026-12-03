@@ -10,6 +10,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -86,6 +87,67 @@ import kotlin.math.sin
 fun CorvixAmbientOrbs(modifier: Modifier = Modifier) {
     val palette = LocalCorvixPalette.current
     if (palette.orbAlpha <= 0.01f || !palette.isLiquidShell) {
+        if (palette.isMureka && palette.isDark && !palette.isAmoled) {
+            Canvas(modifier = modifier.fillMaxSize()) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFFE51D2E).copy(alpha = 0.24f),
+                            Color(0xFFF59E0B).copy(alpha = 0.10f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.50f, size.height * 0.12f),
+                        radius = size.width * 0.90f
+                    ),
+                    radius = size.width * 0.90f,
+                    center = Offset(size.width * 0.50f, size.height * 0.12f)
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF9E111D).copy(alpha = 0.18f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.50f, size.height * 0.72f),
+                        radius = size.width * 0.75f
+                    ),
+                    radius = size.width * 0.75f,
+                    center = Offset(size.width * 0.50f, size.height * 0.72f)
+                )
+            }
+            return
+        }
+        if (palette.isObsidianLux && palette.isDark && !palette.isAmoled) {
+            Canvas(modifier = modifier.fillMaxSize()) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFFD4AF37).copy(alpha = 0.14f),
+                            Color(0xFF6B5A28).copy(alpha = 0.06f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.25f, size.height * 0.04f),
+                        radius = size.width * 0.85f
+                    ),
+                    radius = size.width * 0.85f,
+                    center = Offset(size.width * 0.25f, size.height * 0.04f)
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF9AC468).copy(alpha = 0.07f),
+                            Color(0xFFD4AF37).copy(alpha = 0.04f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.50f, size.height * 0.42f),
+                        radius = size.width * 0.65f
+                    ),
+                    radius = size.width * 0.65f,
+                    center = Offset(size.width * 0.50f, size.height * 0.42f)
+                )
+            }
+            return
+        }
         if (palette.isAppleMusic && palette.orbAlpha > 0.01f) {
             Box(
                 modifier = modifier

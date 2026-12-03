@@ -436,7 +436,7 @@ fun PlaylistsScreen(
                                             .clip(RoundedCornerShape(12.dp))
                                             .background(if (isCurrent) palette.rowActiveBrush else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent)))
                                             .combinedClickable(
-                                                onClick = { viewModel.playTrackById(trk.id) },
+                                                onClick = { viewModel.playTrackById(trk.id, queueTrackIds = plTracks.map { it.id }) },
                                                 onLongClick = { viewModel.openTrackActions(trk.id) }
                                             )
                                             .padding(horizontal = 6.dp, vertical = 6.dp),

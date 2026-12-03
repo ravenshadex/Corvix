@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import com.corvix.player.model.AppScreen
 import com.corvix.player.model.AutoEqProfile
 import com.corvix.player.model.EqPreset
+import com.corvix.player.model.GlassTone
 import com.corvix.player.model.RepeatMode
 import com.corvix.player.model.SheetType
 import com.corvix.player.model.Track
@@ -110,7 +111,7 @@ private object WinampColors {
     var LcdGreen by mutableStateOf(Color(0xFF00FF00))
     var TrackGreen by mutableStateOf(Color(0xFF00E800))
     val DimText = Color(0xFF7A8198)
-    val SpecLabel = Color(0xFFA4ABC2)
+    var SpecLabel by mutableStateOf(Color(0xFFA4ABC2))
     val ClutterText = Color(0xFF8E95AD)
     val VolOrangeStart = Color(0xFFDE7814)
     val VolOrangeEnd = Color(0xFFF29B2E)
@@ -136,17 +137,48 @@ private object WinampColors {
     val ScrollGoldLight = Color(0xFFF0DC98)
     val ScrollGoldDark = Color(0xFF947629)
 
-    fun applyTheme(preset: WinampThemePreset) {
-        ChassisTop = preset.chassisTop
-        ChassisMid = preset.chassisMid
-        ChassisBot = preset.chassisBot
-        FrameOuter = preset.frameOuter
-        TitleTop = preset.titleTop
-        TitleBot = preset.titleBot
-        GoldTop = preset.goldTop
-        LcdGreen = preset.lcdGreen
-        TrackGreen = preset.trackGreen
-        PlaylistSelectedBlue = preset.selectedBlue
+    fun applyTheme(preset: WinampThemePreset, tone: GlassTone = GlassTone.DARK) {
+        when (tone) {
+            GlassTone.LIGHT -> {
+                ChassisTop = Color(0xFFF1F5F9)
+                ChassisMid = Color(0xFFDBE2EC)
+                ChassisBot = Color(0xFFE2E8F0)
+                FrameOuter = Color(0xFFF8FAFC)
+                TitleTop = Color(0xFF64748B)
+                TitleBot = Color(0xFF475569)
+                GoldTop = preset.goldTop
+                LcdGreen = preset.lcdGreen
+                TrackGreen = preset.trackGreen
+                PlaylistSelectedBlue = preset.selectedBlue
+                SpecLabel = Color(0xFF1E293B)
+            }
+            GlassTone.AMOLED -> {
+                ChassisTop = preset.chassisTop
+                ChassisMid = preset.chassisMid
+                ChassisBot = preset.chassisBot
+                FrameOuter = Color.Black
+                TitleTop = preset.titleTop
+                TitleBot = preset.titleBot
+                GoldTop = preset.goldTop
+                LcdGreen = preset.lcdGreen
+                TrackGreen = preset.trackGreen
+                PlaylistSelectedBlue = preset.selectedBlue
+                SpecLabel = Color(0xFFA4ABC2)
+            }
+            GlassTone.DARK -> {
+                ChassisTop = preset.chassisTop
+                ChassisMid = preset.chassisMid
+                ChassisBot = preset.chassisBot
+                FrameOuter = preset.frameOuter
+                TitleTop = preset.titleTop
+                TitleBot = preset.titleBot
+                GoldTop = preset.goldTop
+                LcdGreen = preset.lcdGreen
+                TrackGreen = preset.trackGreen
+                PlaylistSelectedBlue = preset.selectedBlue
+                SpecLabel = Color(0xFFA4ABC2)
+            }
+        }
     }
 }
 
@@ -176,8 +208,11 @@ fun WinampClassicSkinScreen(
     var winampTheme by remember {
         val saved = winampPrefs.getString("winamp_theme", null)
         val initial = WinampThemePreset.entries.firstOrNull { it.name == saved } ?: WinampThemePreset.CLASSIC
-        WinampColors.applyTheme(initial)
+        WinampColors.applyTheme(initial, state.glassTone)
         mutableStateOf(initial)
+    }
+    LaunchedEffect(winampTheme, state.glassTone) {
+        WinampColors.applyTheme(winampTheme, state.glassTone)
     }
 
     val activeQueue = remember(state.queues, state.activeQueueKey) {
@@ -223,7 +258,7 @@ fun WinampClassicSkinScreen(
                     onMenuClick = {
                         val next = WinampThemePreset.entries[(winampTheme.ordinal + 1) % WinampThemePreset.entries.size]
                         winampTheme = next
-                        WinampColors.applyTheme(next)
+                        WinampColors.applyTheme(next, state.glassTone)
                         winampPrefs.edit().putString("winamp_theme", next.name).apply()
                     },
                     onShadeClick = { mainShade = !mainShade },
@@ -357,7 +392,7 @@ fun WinampClassicSkinScreen(
                             elapsedSec = elapsedSec,
                             u = u,
                             spU = ::spU,
-                            onPlayTrack = { tr -> viewModel.playTrackById(tr.id) },
+                            onPlayTrack = { tr -> viewModel.playTrackById(tr.id, queueTrackIds = queueTracks.map { it.id }) },
                             onAddClick = { viewModel.navigate(AppScreen.FOLDERS) },
                             onRemClick = {
                                 val target = queueTracks.getOrNull(selectedPlaylistIndex) ?: state.currentTrack

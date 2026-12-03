@@ -2,6 +2,7 @@ package com.corvix.player.audio
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -79,7 +80,20 @@ class CorvixAudioController(
 
     fun connect() {
         val token = SessionToken(context, ComponentName(context, CorvixPlaybackService::class.java))
-        val future = MediaController.Builder(context, token).buildAsync()
+        val future = MediaController.Builder(context, token)
+            .setListener(object : MediaController.Listener {
+                override fun onDisconnected(ctrl: MediaController) {
+                    if (controller === ctrl) {
+                        controller = null
+                    }
+                    isSwitchingTrack = false
+                    desiredPlayState = false
+                    isPlayingFlag = false
+                    onPlaybackStateChanged(false, _playbackPositionSec.value)
+                    updateVisualizerLoop()
+                }
+            })
+            .buildAsync()
         future.addListener(
             {
                 runCatching {
@@ -126,6 +140,11 @@ class CorvixAudioController(
                                     if (desiredPlayState && loadedId != completedTrackId) {
                                         completedTrackId = loadedId
                                         onTrackCompleted()
+                                    }
+                                }
+                                Player.STATE_IDLE -> {
+                                    if (!ctrl.playWhenReady) {
+                                        isSwitchingTrack = false
                                     }
                                 }
                             }
@@ -223,11 +242,18 @@ class CorvixAudioController(
         onHardwareOutputDetected(label)
     }
 
+    private fun ensureServiceStarted() {
+        runCatching {
+            context.startService(Intent(context, CorvixPlaybackService::class.java))
+        }
+    }
+
     fun loadTrack(track: Track, autoPlay: Boolean) {
         desiredPlayState = autoPlay
         isSwitchingTrack = autoPlay
         pendingTrack = track
         pendingAutoPlay = autoPlay
+        if (autoPlay) ensureServiceStarted()
         val ctrl = controller ?: return
         loadJob?.cancel()
         loadJob = workScope.launch(Dispatchers.Main.immediate) {
@@ -265,6 +291,7 @@ class CorvixAudioController(
         updateVisualizerLoop()
         val ctrl = controller ?: return
         if (play) {
+            ensureServiceStarted()
             if (ctrl.mediaItemCount == 0 && pendingTrack != null) {
                 loadTrack(pendingTrack!!, true)
             } else {
@@ -295,6 +322,16 @@ class CorvixAudioController(
         _playbackPositionSec.value = sec
         return sec
     }
+
+    fun isControllerConnected(): Boolean = controller?.isConnected == true
+
+    fun isPlayerActuallyPlaying(): Boolean = controller?.let {
+        it.isPlaying && it.playbackState == Player.STATE_READY
+    } == true
+
+    fun isPlayerPausedOrStopped(): Boolean = controller?.let {
+        it.isConnected && !it.isPlaying && !isSwitchingTrack && it.playbackState != Player.STATE_BUFFERING
+    } == true
 
     fun setSpeed(speed: Float) {
         controller?.playbackParameters = PlaybackParameters(speed)

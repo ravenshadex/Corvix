@@ -322,21 +322,41 @@ class CorvixPlaybackService : MediaSessionService() {
     private var audioManager: AudioManager? = null
     private var recordingCallback: AudioManager.AudioRecordingCallback? = null
     private var transitionWakeLock: PowerManager.WakeLock? = null
+    private var playbackWakeLock: PowerManager.WakeLock? = null
+    @Volatile private var keepTransitionAlive: Boolean = false
 
     private fun acquireTransitionWakeLock() {
+        keepTransitionAlive = true
         runCatching {
             val wl = transitionWakeLock ?: (getSystemService(Context.POWER_SERVICE) as? PowerManager)
                 ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Corvix::TrackTransition")
                 ?.apply { setReferenceCounted(false) }
                 ?.also { transitionWakeLock = it }
-            wl?.acquire(10_000L)
+            wl?.acquire(30_000L)
         }
     }
 
     private fun releaseTransitionWakeLock() {
+        keepTransitionAlive = false
         runCatching {
             if (transitionWakeLock?.isHeld == true) {
                 transitionWakeLock?.release()
+            }
+        }
+    }
+
+    private fun updatePlaybackWakeLock(active: Boolean) {
+        runCatching {
+            if (active) {
+                val wl = playbackWakeLock ?: (getSystemService(Context.POWER_SERVICE) as? PowerManager)
+                    ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Corvix::PlaybackCpuLock")
+                    ?.apply { setReferenceCounted(false) }
+                    ?.also { playbackWakeLock = it }
+                wl?.acquire(6L * 60L * 60L * 1000L)
+            } else {
+                if (playbackWakeLock?.isHeld == true) {
+                    playbackWakeLock?.release()
+                }
             }
         }
     }
@@ -444,23 +464,48 @@ class CorvixPlaybackService : MediaSessionService() {
                     Player.STATE_READY -> {
                         serviceErrorCount = 0
                         releaseTransitionWakeLock()
+                        updatePlaybackWakeLock(exo.playWhenReady)
                         CorvixDspEngine.attachSession(exo.audioSessionId)
+                    }
+                    Player.STATE_BUFFERING -> {
+                        updatePlaybackWakeLock(exo.playWhenReady)
                     }
                     Player.STATE_ENDED -> {
                         if (exo.playWhenReady && exo.repeatMode != Player.REPEAT_MODE_ONE) {
                             acquireTransitionWakeLock()
+                            updatePlaybackWakeLock(true)
                             if (CorvixMediaCommandBus.directHandler == null) {
                                 dispatchMediaCommand(CorvixMediaCommand.NEXT)
                             }
+                        } else {
+                            releaseTransitionWakeLock()
+                            updatePlaybackWakeLock(false)
                         }
                     }
+                    Player.STATE_IDLE -> {
+                        if (!exo.playWhenReady) {
+                            releaseTransitionWakeLock()
+                            updatePlaybackWakeLock(false)
+                        }
+                    }
+                }
+            }
+
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (playWhenReady) {
+                    updatePlaybackWakeLock(true)
+                } else if (!keepTransitionAlive) {
+                    updatePlaybackWakeLock(false)
                 }
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) {
                     releaseTransitionWakeLock()
+                    updatePlaybackWakeLock(true)
                     CorvixDspEngine.attachSession(exo.audioSessionId)
+                } else if (!exo.playWhenReady && !keepTransitionAlive) {
+                    updatePlaybackWakeLock(false)
                 }
             }
 
@@ -472,9 +517,11 @@ class CorvixPlaybackService : MediaSessionService() {
                 ) {
                     serviceErrorCount += 1
                     acquireTransitionWakeLock()
+                    updatePlaybackWakeLock(true)
                     dispatchMediaCommand(CorvixMediaCommand.NEXT)
                 } else {
                     releaseTransitionWakeLock()
+                    updatePlaybackWakeLock(false)
                 }
             }
         })
@@ -617,6 +664,19 @@ class CorvixPlaybackService : MediaSessionService() {
             .build()
     }
 
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        super.onStartCommand(intent, flags, startId)
+        return START_STICKY
+    }
+
+    override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
+        val exo = player
+        val keepForeground = startInForegroundRequired ||
+            keepTransitionAlive ||
+            (exo != null && exo.playWhenReady && exo.mediaItemCount > 0)
+        super.onUpdateNotification(session, keepForeground)
+    }
+
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
         return mediaSession
     }
@@ -636,6 +696,7 @@ class CorvixPlaybackService : MediaSessionService() {
         recordingCallback = null
         audioManager = null
         releaseTransitionWakeLock()
+        updatePlaybackWakeLock(false)
         serviceScope.cancel()
         CorvixDspEngine.release()
         mediaSession?.run {

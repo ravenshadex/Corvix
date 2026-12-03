@@ -12,6 +12,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
     <application
@@ -63,6 +64,20 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/appwidget_corvix_glass_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.CorvixUpNextWidgetProvider"
+            android:exported="true"
+            android:label="Corvix Up Next Glass">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.corvix.player.widget.ACTION_PLAY_PAUSE" />
+                <action android:name="com.corvix.player.widget.ACTION_NEXT" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/appwidget_corvix_up_next_info" />
         </receiver>
 
         <receiver

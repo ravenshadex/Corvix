@@ -950,6 +950,48 @@ fun SettingsScreen(
             }
         }
 
+        // 9B. Privacy Policy Link
+        item(key = "privacy_policy") {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            GlassSurface(
+                contentPadding = PaddingValues(14.dp),
+                modifier = Modifier.clickable {
+                    runCatching {
+                        val intent = android.content.Intent(
+                            android.content.Intent.ACTION_VIEW,
+                            android.net.Uri.parse("https://github.com/ravenshadex/Corvix/blob/main/PRIVACY_POLICY.md")
+                        ).apply { addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK) }
+                        context.startActivity(intent)
+                    }
+                }
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("Privacy Policy", style = font.style(12.5f, FontWeight.Bold, palette.textPrimary))
+                        Text("Offline-first audio & optional metadata lookups", style = font.style(11.5f, FontWeight.Normal, palette.textMuted))
+                    }
+                    GlassPill(
+                        onClick = {
+                            runCatching {
+                                val intent = android.content.Intent(
+                                    android.content.Intent.ACTION_VIEW,
+                                    android.net.Uri.parse("https://github.com/ravenshadex/Corvix/blob/main/PRIVACY_POLICY.md")
+                                ).apply { addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK) }
+                                context.startActivity(intent)
+                            }
+                        },
+                        padding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text("View", style = font.style(11.5f, FontWeight.SemiBold, palette.textPrimary))
+                    }
+                }
+            }
+        }
+
         // 10. Personal Creator Signature Card
         item(key = "creator_signature") {
             CreatorSignatureSettingsCard()

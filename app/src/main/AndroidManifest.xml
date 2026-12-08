@@ -8,11 +8,9 @@
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
     <application
@@ -83,7 +81,7 @@
         <receiver
             android:name=".widget.CorvixWinampWidgetProvider"
             android:exported="true"
-            android:label="Corvix Winamp Classic">
+            android:label="Corvix Retro Classic">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.corvix.player.widget.ACTION_PREV" />
@@ -107,7 +105,7 @@
         <receiver
             android:name=".widget.WinampWidgetProvider"
             android:exported="true"
-            android:label="Winamp 2.x Retro Player (4×2)">
+            android:label="Retro 2.x Player (4×2)">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.corvix.player.winamp2x.ACTION_PREV" />

@@ -33,3 +33,8 @@ desktop.ini
 # Local platform-tools / ADB binaries
 tools/
 adb.bat
+
+# Signing keystores & credentials
+*.jks
+*.keystore
+keystore.properties

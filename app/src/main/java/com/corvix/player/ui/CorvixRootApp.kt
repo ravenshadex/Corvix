@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -468,18 +469,22 @@ fun CorvixShellContent(
                             primaryTabs.forEach { tabScreen ->
                                 androidx.compose.runtime.key(tabScreen) {
                                     val isTabVisible = state.currentScreen == tabScreen
-                                    val tabAlpha by animateFloatAsState(
+                                    val tabProgress by animateFloatAsState(
                                         targetValue = if (isTabVisible) 1f else 0f,
-                                        animationSpec = tween(75),
-                                        label = "tab_alpha_${tabScreen.name}"
+                                        animationSpec = spring(dampingRatio = 0.86f, stiffness = 420f),
+                                        label = "tab_progress_${tabScreen.name}"
                                     )
                                     Box(
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .zIndex(if (isTabVisible) 1f else -1f)
                                             .graphicsLayer {
-                                                alpha = tabAlpha
-                                                translationX = if (isTabVisible || tabAlpha > 0.01f) 0f else 100_000f
+                                                alpha = tabProgress
+                                                val s = 0.985f + 0.015f * tabProgress
+                                                scaleX = s
+                                                scaleY = s
+                                                translationY = (1f - tabProgress) * 18f
+                                                translationX = if (isTabVisible || tabProgress > 0.01f) 0f else 100_000f
                                             }
                                     ) {
                                         when (tabScreen) {
@@ -506,8 +511,15 @@ fun CorvixShellContent(
                             // Non-primary overlay routes (Now Playing / Home Screen Widget)
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = !onPrimaryTab,
-                                enter = fadeIn(tween(90)),
-                                exit = fadeOut(tween(80)),
+                                enter = androidx.compose.animation.slideInVertically(
+                                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 360f)
+                                ) { it / 6 } + fadeIn(tween(220)) + androidx.compose.animation.scaleIn(
+                                    initialScale = 0.96f,
+                                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 360f)
+                                ),
+                                exit = androidx.compose.animation.slideOutVertically(
+                                    animationSpec = tween(200)
+                                ) { it / 6 } + fadeOut(tween(180)),
                                 modifier = Modifier.fillMaxSize().zIndex(4f)
                             ) {
                                 Box(
@@ -570,7 +582,16 @@ fun CorvixShellContent(
                     state.currentScreen != AppScreen.NOW_PLAYING &&
                     state.currentScreen != AppScreen.WIDGET
 
-                if (showFloatingDock) {
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = showFloatingDock,
+                    enter = androidx.compose.animation.slideInVertically(
+                        animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f)
+                    ) { it } + fadeIn(tween(180)),
+                    exit = androidx.compose.animation.slideOutVertically(
+                        animationSpec = tween(160)
+                    ) { it } + fadeOut(tween(140)),
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                ) {
                     FloatingGlassBottomDock(
                         currentScreen = state.currentScreen,
                         currentTrack = track,
